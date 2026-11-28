@@ -155,6 +155,10 @@ struct HandSkin {
     std::vector<int> tri;         // 3 a triangle (indices into v)
     std::vector<Vec3> seg[5][3];  // each finger segment's own vertices (90% or more on it), in its own frame
     float reach[5][3]{};          // ... the farthest of them from the segment's line (metres)
+    std::vector<int> thumb_v;     // session 39: the vertices her thumb moves (5% or more on its segments; not her
+                                  // wrist's), thumb_skin_clear
+    std::vector<int> thumb_tri;   // ... the triangles with one of them as a corner (3 indices each, into v)
+    std::vector<uint8_t> index_w; // ... whether a vertex has any weight on her index's segments (by vertex)
 };
 HandSkin hand_skin[2];
 int hand_skin_taken[2] = {0, 0};  // session 38: times each was taken (body_hand_skin_points' key)
@@ -389,7 +393,11 @@ static float hand_skin_between(int h, const Pose& pose, const float c3[5][3], co
             }
             if (d2 >= 1e9f) continue;
             const float d = std::sqrt(d2);
-            best = std::min(best, dot(x - q, n) < 0 ? -d : d);
+            // (session 40, vr654/vr655: the handgun's other hand read 70.6 and 64.0 mm in her main hand, a vertex that far
+            // from its skin with its nearest point's normal facing away; no point is that deep in a hand (her palm as
+            // drawn 5.2 cm thick, so 2.6 cm at most from its skin): a vertex more than 3 cm from the other's skin is off
+            // it whichever way that normal faces, as in the open fist's hollow or past her wrist's open end)
+            best = std::min(best, dot(x - q, n) < 0 && d < 0.03f ? -d : d);
         }
     }
     return best;
@@ -1301,9 +1309,110 @@ bool wrap_of(int h, int f, int role, const Pose& pose, float c, int& solves, flo
 namespace {
 constexpr float kThumbSwings[7] = {0, 15, -15, 30, -30, 45, -45};
 }
+// Session 39 (vr601, the release checks of build 321: the left-handed flamethrower's main hand, its thumb resting at
+// 0.50 unswung as played, the skin at its root, blended between her thumb and her palm, 1.5 mm into the gun as drawn
+// and 3.8 by the fit's reading; vr587's fit, with her hand as drawn taken on another frame, had rested it at 0.30, swung
+// 15, 0.5 mm off): thumb_rest read only the thumb's two outer segments' own skin, never the skin its root moves, so
+// which rest it took could leave that skin in the weapon. Here every vertex of her hand as drawn that her thumb moves
+// (hand_skin's thumb_v) and its triangles' points no more than 2 mm apart, posed with the thumb at curl c, swung sw,
+// her other fingers as drawn now: the nearest to the weapon (metres; below 0 in it; 1e9 not known). On a gun's trigger
+// (the main hand) the skin her index moves too is left out: the trigger's pull moves it, not the thumb (its readings:
+// hand_skin_trigger), and a thumb that moved as the trigger was pulled would not be a hand's. stop_below (a review of
+// the first version): it answers as soon as one point reads below that (only whether the skin is in is asked then).
+float thumb_skin_clear(int h, const Pose& pose, float c, float sw, float stop_below = -1e9f) {
+    if (h < 0 || h > 1 || !hand_skin[h].ready || hand_skin[h].thumb_v.empty()) return 1e9f;
+    const HandSkin& hs = hand_skin[h];
+    const HandState& s = hands[h];
+    Vec3 o[5][3];
+    Quat q[5][3];
+    for (int f = 0; f < 5; f++) {
+        float c3[3];
+        for (int j = 0; j < 3; j++)
+            c3[j] = f == kThumb ? c : std::clamp(s.curl[f] + finger_joint_off[h][f][j], kFingerBackMost, 1.0f);
+        if (!finger_frames(h, f, c3, f == kThumb ? sw : f == kIndex ? index_spread[h] : 0.0f, o[f], q[f])) return 1e9f;
+    }
+    const bool no_index = h == main_hand() && weapon_trigger_at(0.0f).on;
+    static std::vector<Vec3> P;
+    static std::vector<float> C;
+    static std::vector<int> done;
+    static int stamp = 0;
+    if (done.size() != hs.v.size()) done.assign(hs.v.size(), 0);
+    P.resize(hs.v.size());
+    C.resize(hs.v.size());
+    if (++stamp <= 0) std::fill(done.begin(), done.end(), 0), stamp = 1;
+    auto at = [&](int i) {
+        if (done[(size_t)i] == stamp) return;
+        const SkinVert& sv = hs.v[(size_t)i];
+        Vec3 p{};
+        for (int k = 0; k < sv.n; k++) {
+            const int t = sv.tag[k];
+            p = p + (t < 0 ? sv.l[k] : o[t / 3][t % 3] + rotate(q[t / 3][t % 3], sv.l[k])) * sv.w[k];
+        }
+        P[(size_t)i] = grip_point(pose, p);
+        C[(size_t)i] = weapon_clearance(h, P[(size_t)i], P[(size_t)i]);
+        done[(size_t)i] = stamp;
+    };
+    float best = 1e9f;
+    for (const int i : hs.thumb_v) {
+        if (no_index && hs.index_w[(size_t)i]) continue;
+        at(i);
+        best = std::min(best, C[(size_t)i]);
+        if (best < stop_below) return best;
+    }
+    for (size_t t = 0; t + 2 < hs.thumb_tri.size(); t += 3) {
+        const int a = hs.thumb_tri[t], b = hs.thumb_tri[t + 1], d = hs.thumb_tri[t + 2];
+        if (no_index && (hs.index_w[(size_t)a] || hs.index_w[(size_t)b] || hs.index_w[(size_t)d])) continue;
+        at(a), at(b), at(d);
+        const Vec3 &A = P[(size_t)a], &B = P[(size_t)b], &D = P[(size_t)d];
+        const float L = std::max(length(B - A), std::max(length(D - B), length(A - D)));
+        if (std::min(C[(size_t)a], std::min(C[(size_t)b], C[(size_t)d])) - L > 0.002f) continue;
+        const int n = std::clamp((int)std::ceil(L / 0.002f), 1, 16);
+        for (int i = 0; i <= n; i++)
+            for (int j = 0; i + j <= n; j++) {
+                if ((i == 0 && j == 0) || i == n || j == n) continue;  // (its corners, taken above)
+                const Vec3 x = A + (B - A) * ((float)i / n) + (D - A) * ((float)j / n);
+                best = std::min(best, weapon_clearance(h, x, x));
+                if (best < stop_below) return best;
+            }
+    }
+    return best;
+}
+// Session 39 (a review of the first version, which read the skin for every try that would be taken and refused one in it
+// outright): if the skin was in at every rest (her palm already in the weapon, the skin there moved a little by her thumb
+// too), the rest fell back to the most open thumb clear of the weapon, read as resting, and the fit's reading of how far it
+// went in came out 0 or less; and it read every improving try in full. Now the rests that would be taken are kept with their
+// keys, read in the keys' order (the first 12 at most, each read only until a point is in), and the first with its skin
+// clear is taken; with none clear, the first by key, as before session 39. The other hand easing on or off its grip
+// (combat_two_hand_ease, a fraction of a second) is not read so: it moves every frame then, and the search with it.
+namespace {
+struct ThumbTry {
+    float key, c, sw;
+    bool on;
+};
+}  // namespace
 float thumb_rest(int h, const Pose& pose, bool* rests, float* depth, float* swing) {
-    float best = -1.0f, best_key = 1e9f, best_sw = 0.0f, most = -1e9f, most_c = -1.0f, most_sw = 0.0f;
+    float best = -1.0f, best_sw = 0.0f, most = -1e9f, most_c = -1.0f, most_sw = 0.0f;
     bool best_on = false;
+    ThumbTry tries[7 * 15 + 8];
+    int nt = 0;
+    const float ease = h != main_hand() ? combat_two_hand_ease() : 1.0f;
+    const bool read_skin = hand_skin[h].ready && !(ease > 0.0f && ease < 0.99f);
+    int skin_reads = 0;
+    // (the first of tries[from..nt) by key, below `below`, with its skin clear; -1 if none; `first` the first by key)
+    auto pick = [&](int from, float below, int& first) {
+        int order[7 * 15 + 8], n = 0;
+        for (int i = from; i < nt; i++)
+            if (tries[i].key < below) order[n++] = i;
+        for (int i = 1; i < n; i++)  // (in order, equal keys in the order tried: no allocation)
+            for (int j = i; j > 0 && tries[order[j]].key < tries[order[j - 1]].key; j--) std::swap(order[j], order[j - 1]);
+        first = n ? order[0] : -1;
+        if (!read_skin) return first;
+        for (int k = 0; k < n && skin_reads < 12; k++) {
+            skin_reads++;
+            if (thumb_skin_clear(h, pose, tries[order[k]].c, tries[order[k]].sw, 0.0f) >= 0.0f) return order[k];
+        }
+        return -1;
+    };
     auto one = [&](float c, float sw) {
         Vec3 p[4];
         finger_points(h, kThumb, c, p, sw);
@@ -1338,16 +1447,29 @@ float thumb_rest(int h, const Pose& pose, bool* rests, float* depth, float* swin
         const float dp = weapon_clearance(h, pad, pad);
         const bool on = dp < 0.0135f && d1 < 0.0175f;
         const float key = pref * 0.5f + (on ? 0.0f : dp < 0.0135f || d1 < 0.0175f ? 1.0f : 2.0f);
-        if (key < best_key) best_key = key, best = c, best_sw = sw, best_on = on;
+        // (session 39: the skin it moves, at its root too, read after, in pick)
+        if (nt < (int)(sizeof(tries) / sizeof(tries[0]))) tries[nt++] = ThumbTry{key, c, sw, on};
     };
     for (const float sw : kThumbSwings)
         for (int i = -4; i <= 10; i++) one(i * 0.1f, sw);
-    if (best > -0.5f) {
-        const float c0 = best, s0 = best_sw;
+    int first = -1;
+    int got = pick(0, 1e9f, first);
+    const bool skin_ok = got >= 0;
+    if (!skin_ok) got = first;
+    if (got >= 0) {
+        const ThumbTry t0 = tries[got];
+        const int from = nt;
         for (const float dc : {-0.05f, 0.0f, 0.05f})
             for (const float ds : {-7.5f, 0.0f, 7.5f})
-                if ((dc != 0.0f || ds != 0.0f) && c0 + dc >= -0.4f && c0 + dc <= 1.0f && std::fabs(s0 + ds) <= 45.0f)
-                    one(c0 + dc, s0 + ds);
+                if ((dc != 0.0f || ds != 0.0f) && t0.c + dc >= -0.4f && t0.c + dc <= 1.0f && std::fabs(t0.sw + ds) <= 45.0f)
+                    one(t0.c + dc, t0.sw + ds);
+        // (a neighbour with a better key: one with its skin clear; with none clear and the rest above not clear either,
+        // the first by key, as before)
+        int nfirst = -1;
+        const int n = pick(from, t0.key, nfirst);
+        if (n >= 0) got = n;
+        else if (!skin_ok && nfirst >= 0) got = nfirst;
+        best = tries[got].c, best_sw = tries[got].sw, best_on = tries[got].on;
     }
     if (depth) *depth = 0.0f;
     if (best < -0.5f && most_c > -0.5f) {  // (-1: none; a curl is -0.4 .. 1)
@@ -2671,7 +2793,12 @@ void body_fingers() {
             continue;
         }
         const int role = weapon_hand_role(h);
-        int wrap_solves = 1;  // (session 36: new wraps this hand solves this frame at most, wrap_of)
+        // (session 36: new wraps this hand solves this frame at most, wrap_of). 0.1.11 (a player's 0.1.10 log: the left
+        // hand's wraps on the handgun's second grip solved every frame while it eased on and off the grip, 2 to 4 ms
+        // each on the headset, each kept one frame, the hand's place on the weapon moving): the other hand solves none
+        // while it eases (combat_two_hand_ease); its fingers close at their contact curls meanwhile, as before 0.1.10.
+        const float two_ease = combat_two_hand_ease();
+        int wrap_solves = role == 2 && two_ease > 0.0f && two_ease < 0.99f ? 0 : 1;
         PartCaps pc;
         bool part = parts_hand_caps(h, pc);
         const Quat rel = conjugate(s.grip.orientation) * s.aim.orientation;
@@ -2727,10 +2854,17 @@ void body_fingers() {
                 if (tg.on) {
                     // (session 31: spread sideways as far as it takes to reach the trigger, body_trigger_curl; off the
                     // trigger, where it lies clear of the gun: beside the frame or above the guard)
-                    float sp_on = 0.0f, sp_off = 0.0f;
+                    float sp_on = 0.0f;
                     const float ct = body_trigger_curl(h, s.shown, tg, nullptr, &sp_on);
-                    const float rest = body_trigger_rest(h, s.shown, sp_on, &sp_off);
-                    const bool on_it = trig > 0.05f || first;
+                    // 0.1.11 (owner 193, a player's headset video: "FORCE all hands to be in the proper position by
+                    // default"): while a gun is held her trigger finger stays on its trigger whether or not the
+                    // player's finger touches the controller's trigger, its pull still following the trigger. Until
+                    // 0.1.11 it left the trigger with the player's finger (the controller's touch sensor), lying
+                    // straight beside the frame or pointing out past the guard: on the headset whenever the player's
+                    // finger rested off the trigger, as the video shows, while the PC rig's pictures, the trigger
+                    // touched, never did.
+                    const bool on_it = true;
+                    (void)first;
                     if (ct >= 0) {
                         // (session 31, owner message 151: pulled, the trigger turns back about its pin and her finger
                         // follows it closing, its pad on the blade the whole pull, body_trigger_pull_curls; the trigger
@@ -2738,8 +2872,8 @@ void body_fingers() {
                         const bool exact = body_trigger_pull_curls(h, s.shown, ct, sp_on, pull_c);
                         pulls = true;
                         static int told = 0;
-                        static bool was_on[2]{};
-                        if (on_it && !was_on[h] && told < 24) {
+                        static int was_on[2] = {-1, -1};  // (0.1.11: the weapon it was last told for)
+                        if (on_it && was_on[h] != game.weapon && told < 24) {
                             told++;
                             rt_log("VR: frame %d: the %s hand's trigger finger on the trigger (curl %.2f, spread %.0f "
                                    "degrees); pulled a quarter at a time it closes to %.2f %.2f %.2f %.2f, %s",
@@ -2747,14 +2881,14 @@ void body_fingers() {
                                    pull_c[4], exact ? "its pad on the blade the whole way"
                                                     : "its pad losing the blade somewhere (evenly from there)");
                         }
-                        was_on[h] = on_it;
-                        target = on_it ? curl_of_pull(pull_c, trig) : rest > -0.5f ? rest : std::min(0.06f, ct);
-                        spread_target = on_it || rest < -0.5f ? sp_on : sp_off;
+                        was_on[h] = game.weapon;
+                        target = curl_of_pull(pull_c, trig);
+                        spread_target = sp_on;
                     } else {
                         // (the trigger out of its reach, as where the player has moved the gun in the hand: 0.1.7's
                         // curls, no farther than where it meets the gun)
                         const float c = finger_contact(h, kIndex, s.shown, nullptr, true, 1.0f, free_from);
-                        target = std::min(on_it ? 0.42f + 0.33f * trig : 0.10f, c >= 0 ? c : 1.0f);
+                        target = std::min(0.42f + 0.33f * trig, c >= 0 ? c : 1.0f);
                     }
                 } else {
                     const float c = finger_contact(h, f, s.shown, nullptr, true, 1.0f, free_from);
@@ -3330,6 +3464,25 @@ void body_hand_skin(int h, const HandDrawn& d) {
         if (a < 0 || b < 0 || c < 0 || a >= d.n || b >= d.n || c >= d.n) continue;
         hs.tri.push_back(a), hs.tri.push_back(b), hs.tri.push_back(c);
     }
+    // (session 39: the skin her thumb moves, for thumb_skin_clear)
+    hs.thumb_v.clear(), hs.thumb_tri.clear();
+    hs.index_w.assign(hs.v.size(), 0);
+    std::vector<uint8_t> moved(hs.v.size(), 0);
+    for (size_t i = 0; i < hs.v.size(); i++) {
+        const SkinVert& sv = hs.v[i];
+        for (int k = 0; k < sv.n; k++) {
+            if (sv.tag[k] < 0 || !(sv.w[k] > 0.0f)) continue;
+            if (sv.tag[k] / 3 == kThumb && sv.w[k] >= 0.05f) moved[i] = 1;  // (a review: not her palm's, barely moved)
+            if (sv.tag[k] / 3 == kIndex) hs.index_w[i] = 1;
+        }
+        if (hs.part[i] == kSkinWrist) moved[i] = 0;
+        if (moved[i]) hs.thumb_v.push_back((int)i);
+    }
+    for (size_t t = 0; t + 2 < hs.tri.size(); t += 3) {
+        const int a = hs.tri[t], b = hs.tri[t + 1], c = hs.tri[t + 2];
+        if (hs.part[a] == kSkinWrist || hs.part[b] == kSkinWrist || hs.part[c] == kSkinWrist) continue;
+        if (moved[a] || moved[b] || moved[c]) hs.thumb_tri.push_back(a), hs.thumb_tri.push_back(b), hs.thumb_tri.push_back(c);
+    }
     hs.ready = true;
     hand_skin_taken[h]++;
     char reach[400];
@@ -3340,9 +3493,11 @@ void body_hand_skin(int h, const HandDrawn& d) {
                             (int)hs.seg[f][0].size(), (int)hs.seg[f][1].size(), (int)hs.seg[f][2].size());
     rt_log("VR: her %s hand as drawn taken for her grips and fingers (frame %d, joints %.2f mm off this model's): %d "
            "vertices (her palm %d, blended between bones %d, on a finger's segment %d, her wrist on her forearm too "
-           "%d), %d triangles; each finger segment's own skin reaches from its line (mm, vertices):%s",
+           "%d), %d triangles; each finger segment's own skin reaches from its line (mm, vertices):%s; her thumb moves "
+           "%d vertices (%d triangles)",
            kSide[h], d.frame, worst * 1000.0f, d.n,
-           counts[0], counts[1], counts[2], counts[3], (int)hs.tri.size() / 3, reach);
+           counts[0], counts[1], counts[2], counts[3], (int)hs.tri.size() / 3, reach, (int)hs.thumb_v.size(),
+           (int)hs.thumb_tri.size() / 3);
 }
 
 // 0.1.8: hand h at `pose` against the weapon: her palm's skin's nearest (metres), and a knuckle or her palm in it (the
@@ -3630,7 +3785,13 @@ void body_grip_fit(int h, const Pose& pose, bool main, const GripTrigger& trig, 
             continue;
         }
         out.curl[f] = finger_contact(h, f, pose, nullptr, true, 1.0f, free_from);
-        if (free_from < 0 || free_from > 0.5f) {
+        // Testing (session 38, owner 184, vr576: the flamethrower's main hand at the game's own turn, her index in the
+        // weapon straight, its tank just ahead of the grip): on a gun with no trigger in its model the main hand's index is
+        // never opened while it is held (body_fingers closes it on the grip with the others), so SH3_FIT_INDEX_FREE=c lets
+        // it come out of the weapon as late as curl c (0.5 for every other finger)
+        static const float index_free = fit_env("SH3_FIT_INDEX_FREE", 0.5f);
+        const float free_most = f == kIndex && main && !trig.on && weapon_is_gun() ? index_free : 0.5f;
+        if (free_from < 0 || free_from > free_most) {
             out.why = 3;
             out.finger = f;
             return;
@@ -3662,14 +3823,10 @@ void body_grip_fit(int h, const Pose& pose, bool main, const GripTrigger& trig, 
             out.why = 6, out.sub = 1;
             return;
         }
-        // On the trigger, and off it lying straight beside the frame or lifted off the guard (body_trigger_rest):
-        // never more than 3 mm into the gun.
-        float rest_sp = 0.0f;
-        const float rest = body_trigger_rest(h, pose, sp, &rest_sp);
-        if (rest < -0.5f) {
-            out.why = 6, out.sub = 2;
-            return;
-        }
+        // On the trigger: never more than 3 mm into the gun. (0.1.11, owner 193: off it too, lying straight beside the
+        // frame or lifted off the guard, body_trigger_rest, until 0.1.11; her trigger finger never leaves the trigger now,
+        // body_fingers, so a place needs no such rest)
+        const float tried[1][2] = {{out.trig_curl, sp}};
         // Session 31 (vr382: the submachine gun's hand "fitted" 4 cm down its grip, holding the magazine, her index rising
         // steeply up to the trigger): a shooter's hand sits high on the grip, its trigger finger running along the gun to
         // the trigger, so from its knuckle to its pad it rises no more than 25 degrees up the gun (nor falls more than 35,
@@ -3687,7 +3844,6 @@ void body_grip_fit(int h, const Pose& pose, bool main, const GripTrigger& trig, 
                 return;
             }
         }
-        const float tried[2][2] = {{out.trig_curl, sp}, {rest, rest_sp}};
         for (const auto& t : tried) {
             Vec3 p[4];
             finger_points(h, kIndex, t[0], p, t[1]);
@@ -3776,7 +3932,7 @@ static void grip_drawn_curls(int h, const Pose& pose, int role, bool on, float c
         if (tg.on) {
             float sp_on = 0.0f, sp_off = 0.0f;
             const float ct = body_trigger_curl(h, pose, tg, nullptr, &sp_on);
-            const float rest = body_trigger_rest(h, pose, sp_on, &sp_off);
+            const float rest = on ? -1.0f : body_trigger_rest(h, pose, sp_on, &sp_off);
             if (ct >= 0) {
                 target = on ? ct : rest > -0.5f ? rest : std::min(0.06f, ct);
                 sp[f] = on || rest < -0.5f ? sp_on : sp_off;
@@ -3802,13 +3958,13 @@ static void grip_drawn_curls(int h, const Pose& pose, int role, bool on, float c
 
 void body_grip_mesh(int h, const Pose& pose, bool main, GripFit& out, bool any) {
     if (h < 0 || h > 1 || !hand_skin[h].ready || (out.score < 0 && !any)) return;
-    const bool trigger = main && weapon_is_gun() && weapon_trigger().on;
+    // (0.1.11, owner 193: the trigger finger never leaves a gun's trigger now, body_fingers: only its pose on it is drawn)
     float least = 1e9f, palm = 1e9f;
     int part = -1;
-    for (int pass = 0; pass < (trigger ? 2 : 1); pass++) {
-        float c3[5][3], sp[5], pm = 1e9f;
+    float c3[5][3], sp[5], pm = 1e9f;
+    grip_drawn_curls(h, pose, main ? 1 : 2, true, c3, sp);
+    {
         int pt = -1;
-        grip_drawn_curls(h, pose, main ? 1 : 2, pass == 0, c3, sp);
         const float m = hand_skin_clear(h, pose, c3, sp, &pt, &pm);
         if (m < least) least = m, part = pt;
         palm = std::min(palm, pm);
@@ -3819,14 +3975,34 @@ void body_grip_mesh(int h, const Pose& pose, bool main, GripFit& out, bool any) 
         }
     }
     out.mesh = least, out.mesh_part = part, out.mesh_palm = palm;
+    // Testing (session 39, owner 193, SH3_FIT_REF): her main hand as drawn there against the game's own hand on the
+    // weapon (combat_ref_mm, her wrist's skin left out): the mean of the two ways' nearest, mm; the place's score less
+    // SH3_FIT_REF_W (0.5) a millimetre.
+    out.ref = -1.0f;
+    if (main) {
+        static std::vector<Vec3> P, T;
+        if (hand_skin_pose(h, c3, sp, P)) {
+            T.clear();
+            for (size_t i = 0; i < P.size(); i++)
+                if (hand_skin[h].part[i] != kSkinWrist) T.push_back(grip_point(pose, P[i]));
+            float a = 0, b = 0;
+            if (combat_ref_mm(T.data(), (int)T.size(), a, b)) out.ref = 0.5f * (a + b), out.ref_ours = a, out.ref_theirs = b;
+        }
+    }
     if (out.score < 0) return;  // (any: measured only)
-    if (least < kSkinCheck) {
+    // Testing (session 38, vr591/vr592: the skin blended between her hand and forearm, at her wrist, moves with her
+    // arm's pose as played, the steel pipe's and maul's places 0.5 to 0.6 mm off in the fit and 0.3 mm in as drawn in
+    // the pictures): SH3_FIT_SKIN=mm keeps her whole hand at least that far off in the search (0.2 without)
+    static const float skin_check = fit_env("SH3_FIT_SKIN", kSkinCheck * 1000.0f) * 0.001f;
+    if (least < skin_check) {
         out.why = 5;
         out.score = -1.0f;
         return;
     }
     // (her palm against the weapon: its skin's nearest past 2 mm off it weighs against the place, 0.3 a millimetre)
     out.score -= std::max(0.0f, palm - 0.002f) * 300.0f;
+    static const float ref_w = fit_env("SH3_FIT_REF_W", 0.5f);
+    if (out.ref >= 0.0f) out.score -= ref_w * out.ref;
 }
 
 // The rig's record of a hand's place on the weapon (the grips' fit, SH3_GRIP_FIT=1): each finger's knuckle clearance
@@ -3880,9 +4056,14 @@ void body_grip_report(int h, const Pose& pose, char* out, int size) {
         const float d = weapon_clearance(h, q, q);
         lo = std::min(lo, d), hi = std::max(hi, d);
     }
+    // (session 39: the skin it moves there, its root's too, thumb_skin_clear)
+    const float troot = tr > -0.5f ? thumb_skin_clear(h, pose, tr, tsw) : 1e9f;
+    char troot_s[24] = "-";
+    if (troot < 1e8f) std::snprintf(troot_s, sizeof(troot_s), "%.1f", troot * 1000.0f);
     if (n < size)
-        std::snprintf(out + n, size - n, "; thumb rest %.2f swung %.1f%s (in %.1f mm); palm %.0f..%.0f mm", tr, tsw,
-                      rests ? " on it" : "", tin * 1000.0f, lo * 1000.0f, hi * 1000.0f);
+        std::snprintf(out + n, size - n, "; thumb rest %.2f swung %.1f%s (in %.1f mm; the skin it moves %s mm off it); "
+                      "palm %.0f..%.0f mm", tr, tsw, rests ? " on it" : "", tin * 1000.0f, troot_s, lo * 1000.0f,
+                      hi * 1000.0f);
 }
 
 Vec3 body_finger_joint(int h, const Pose& pose, int f, float c, int j) {

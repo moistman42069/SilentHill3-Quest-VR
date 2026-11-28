@@ -207,6 +207,8 @@ static uint32_t event_state;
  * back play (5) or a room's load (2). */
 static int main_level = -1, event_mode = -1;
 static void pickup_watch(void);
+static int her_gesture(void);
+static int her_reacting(void);
 static int event_trigger(int ev);
 int sh3_event_is_door(int ev);
 /* 0.1.8 (owner 152): 1 while the dispatch runs: as it returns it calls 0x599EA0, which draws the item an event gives
@@ -225,6 +227,29 @@ void sub_004B9E70(void) {
     if (depth < 15u) main_level = (int)depth;  /* 0.1.9: the main loop's own level (its step: the game's mode) */
     if (g_eax == 5u || g_eax == 2u) event_mode = -1;
     else if (was == 2u || was == 5u) event_mode = (int)g_eax;  /* 0.1.9: a screen an event's script opened */
+    /* 0.1.11 (a player's report: "while I could move, I no longer was able to interact with things or open my menus"):
+     * the game takes the action button and opens its menus only with its event step at 0. A step held 20 s of play is
+     * logged with her state (and each minute after, 12 lines in all), apart from the capped lines below, so a report
+     * shows where the game waited. */
+    {
+        static double held_secs;
+        static int held_told, held_next = 20;
+        if (event_state == 0u || event_state != was) {
+            held_secs = 0.0, held_next = 20;
+        } else {
+            float secs = MEMF(0x070E67ACu);
+            if (!isfinite(secs) || secs < 0.001f || secs > 0.1f) secs = 1.0f / 72.0f;
+            held_secs += secs;
+            if (held_secs >= held_next && held_told < 12) {
+                held_told++;
+                held_next += 60;
+                rt_log("VR: frame %d: the game's event step %u held %.0f s (event %d, mode %u; her action %u, movement "
+                       "%u, gesture %d, hit reaction %d; the dispatch's pick-up step %u)", rt_frame, event_state,
+                       held_secs, (int)MEM32(0xBA9768u), (unsigned)g_eax, MEM32(0x712C18Cu), MEM32(0x712C190u),
+                       her_gesture(), her_reacting(), MEM32(0xBA95F4u));
+            }
+        }
+    }
     if (event_state != was) {
         static int told;
         if (told++ < 600)
@@ -2934,8 +2959,76 @@ void sh3_vr_frame(void) {
     /* A weapon drawn from a holster: equipped between frames, in play only. */
     Sh3VrActions act;
     sh3vr_actions(&act);
-    if (act.put_away && p && g.playable) vr_put_away();
-    if (act.equip_slot > 0 && p && g.playable) vr_equip(act.equip_slot);
+    /* 0.1.11 (a player's report: "while I could move, I no longer was able to interact with things or open my menus"):
+     * the game's weapon change (0x497A70, 0x4711D0) was called the moment a holster's draw or put-away was asked, even
+     * while one of the game's gestures played (her_gesture: a floor item's bend, an event's own gesture, the game's
+     * reload) or a hit reaction: a change then could cut that animation short, and an event waiting on it would wait
+     * for good (the dispatch never back at step 0: the action button and the menus dead). The game itself changes
+     * weapons only from the inventory, never then. Now a draw or put-away asked then waits until it is over, a draw 3 s
+     * of the game's play at most (VR waits 4 s for a draw: sh3vr_combat.cpp request_equip); still busy then, it is let
+     * go, the weapon left in its holster. Session 39 (a review): a put-away (asked of the game only for an extra weapon,
+     * whose model VR cannot hide in her hand) waits as long as it takes, in play: VR has already put that weapon in its
+     * holster, so letting it go would leave the game holding what VR holds holstered. */
+    /* (A second review, session 39: a draw asked with a put-away is let go out of play too, never done long after VR
+     * stopped waiting for it; a put-away asked meanwhile does not restart a draw's 3 s; a put-away is done only on the
+     * weapon it was asked for (a death, a load or the inventory between, it is dropped); and a holster's draw still
+     * loading its model (swap.state, when vr_equip and vr_put_away do nothing) waits too, as a gesture does: before, a
+     * draw or put-away asked then was dropped without a word.) */
+    {
+        static int wait_slot, wait_put, wait_put_weapon, wait_frames, told_wait;
+        static float wait_secs;  /* by the game's own step (the game steps once a picture: 72 to 120 a second) */
+        if (p && g.playable) {
+            if (act.put_away) {
+                wait_put = 1, wait_put_weapon = MEM8(0x712C656);
+                if (!wait_slot) wait_frames = 0, wait_secs = 0.0f;
+            }
+            if (act.equip_slot > 0) wait_slot = act.equip_slot, wait_frames = 0, wait_secs = 0.0f;
+        }
+        if (wait_put || wait_slot) {
+            /* Testing (the PC rig has no gesture to draw in): SH3_TEST_BUSY=N holds each draw or put-away N frames as
+             * if one played */
+            static int test_busy = -1;
+            if (test_busy < 0)
+                test_busy = getenv("SH3_TEST_BUSY") && atoi(getenv("SH3_TEST_BUSY")) > 0 ? atoi(getenv("SH3_TEST_BUSY")) : 0;
+            const int busy = her_gesture() || her_reacting() || swap.state || wait_frames < test_busy;
+            if (wait_put && !wait_slot && !(p && g.playable)) {
+                /* (a put-away alone waits for play again: nothing done, nothing let go) */
+            } else if (busy && p && g.playable && (wait_secs < 3.0f || !wait_slot)) {
+                float secs = MEMF(0x070E67ACu);
+                if (!isfinite(secs) || secs < 0.001f || secs > 0.1f) secs = 1.0f / 72.0f;
+                wait_secs += secs;
+                if (wait_frames++ == 0 && told_wait++ < 20)
+                    rt_log("VR: frame %d: weapon %d %s waits: %s (action %u, movement %u)", rt_frame,
+                           wait_slot ? wait_slot : (int)MEM8(0x712C656), wait_slot ? "from a holster" : "put away",
+                           her_reacting() ? "her hit reaction plays" : her_gesture() ? "her gesture plays"
+                           : swap.state ? "the weapon before is still coming out" : "her gesture plays (testing)",
+                           MEM32(0x712C18Cu), MEM32(0x712C190u));
+            } else {
+                if (busy || !p || !g.playable) {
+                    /* (only a draw comes here: a put-away alone waits above) */
+                    if (told_wait++ < 20)
+                        rt_log("VR: frame %d: weapon %d from a holster let go after %d frames: %s%s", rt_frame,
+                               wait_slot, wait_frames,
+                               busy && p && g.playable ? "her gesture or hit reaction still plays"
+                                                       : "the game is not in play",
+                               wait_put ? " (the put-away asked with it still waits)" : "");
+                    /* (the put-away, if one was asked with it, keeps waiting: wait_put kept) */
+                    wait_slot = wait_frames = 0, wait_secs = 0.0f;
+                } else {
+                    if (wait_frames > 0 && told_wait++ < 20)
+                        rt_log("VR: frame %d: weapon %d %s after %d frames", rt_frame,
+                               wait_slot ? wait_slot : (int)MEM8(0x712C656), wait_slot ? "from a holster" : "put away",
+                               wait_frames);
+                    if (wait_put && (int)MEM8(0x712C656) == wait_put_weapon) vr_put_away();
+                    else if (wait_put && told_wait++ < 20)
+                        rt_log("VR: frame %d: the put-away of weapon %d dropped: weapon %d in her hand now", rt_frame,
+                               wait_put_weapon, (int)MEM8(0x712C656));
+                    if (wait_slot) vr_equip(wait_slot);
+                    wait_put = wait_slot = wait_frames = 0, wait_secs = 0.0f;
+                }
+            }
+        }
+    }
     if (act.reload_commit && p && g.playable) vr_reload_commit();
     if (act.load_rounds > 0 && p && g.playable) vr_load_rounds(act.load_rounds);
     if (act.sound_event >= 0 && p && g.playable) vr_event_sound(p, act.sound_event);

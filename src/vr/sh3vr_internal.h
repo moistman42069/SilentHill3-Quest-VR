@@ -387,6 +387,7 @@ void combat_pad(Sh3VrPad& p, uint16_t& add_buttons, bool& block_attack);  // map
 bool weapon_shown_in_hand();   // a weapon is drawn at the main hand (first person)
 bool combat_gun_in_hand();
 bool weapon_two_handed();     // 0.1.6: the other hand on the weapon's second grip (her body keeps facing the head)
+float combat_two_hand_ease();  // 0.1.11: the other hand's ease onto the second grip (0 off it .. 1 on it)
 // Owner 61 (session 14): the beam saber in the VR hand with physical melee on: the main trigger is the game's ready alone
 // (its beam lit, action 7), the attack the swings' own (vr202: the attack held with the ready gave action 37, no beam).
 bool combat_trigger_readies();
@@ -410,6 +411,14 @@ bool combat_weapon_map(Vec3& point, Vec3& dir, bool from_hand);
 bool weapon_guide_dot();     // the weapon in hand shows the guide dot (its ShowGuideDot)
 bool melee_hold_still();
 const char* weapon_name(int slot);
+// 0.1.11 (owner 194): the VR menu's "Weapon in hand" rows for the weapon drawn, else the one equipped (sh3vr_combat.cpp):
+// row k 0 left/right, 1 down/up, 2 back/forward (it moves in her hand, her hand kept still), 3 its angle (it tilts with
+// her hand); its name (false: no weapon), a row's value, a step (each written to sh3quest_weapons.ini), and putting the
+// weapon (or every weapon) back at its fitted place (the weapons put back; 0 with none to put back).
+bool weapon_adjust_name(std::string& name);
+std::string weapon_adjust_text(int k);
+bool weapon_adjust_step(int k, int dir);
+int weapon_adjust_reset(bool all);
 void combat_crash_info(FILE* f);
 int combat_weapon_draw(uint32_t nv, uint32_t np, uint32_t stride, int pal_count, const int* pal_bone, float vsc[96][4]);
 // 0.1.8: a draw of the weapon just made in the hand (its vertices, faces and constants as drawn): its own shape's faces
@@ -522,8 +531,14 @@ struct GripFit {
     // trigger, 3 rising or falling too steeply to it, 4 its skin in the gun on it or resting, 5 not pulling the way the
     // trigger goes
     int sub = 0;
+    // (session 39, the rig, SH3_FIT_REF: her main hand as drawn there against the game's own hand on the weapon, mm: the
+    // two ways' mean, hers to the game's, the game's to hers; -1 none)
+    float ref = -1, ref_ours = -1, ref_theirs = -1;
 };
 void body_grip_fit(int h, const Pose& pose, bool main, const GripTrigger& trig, GripFit& out);
+// (session 39, the rig: SH3_FIT_REF, sh3vr_combat.cpp) her hand's points (tracking) against the game's own hand on the
+// weapon in her hand: the mean nearest each way (mm); false with no reference read.
+bool combat_ref_mm(const Vec3* tracking, int n, float& ours, float& theirs);
 // 0.1.10 (owner 172): a place body_grip_fit took, with her whole hand as drawn there (her fingers as body_fingers draws
 // them on the weapon at rest, the main hand's trigger finger on the trigger and off it) against the weapon: why 5 when
 // any of it lies less than 0.2 mm out of it; the score weighs her palm's skin off it. Nothing before her hand is taken.

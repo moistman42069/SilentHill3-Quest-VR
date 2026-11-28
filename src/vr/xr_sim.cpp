@@ -43,6 +43,7 @@ namespace sh3q { bool sim_reload_spot(int what, float out[3]); }
 // SH3 Quest VR (0.1.6): a holster's place (sh3vr_combat.cpp), for "lh_at_holster N" / "rh_at_holster N".
 namespace sh3q { bool sim_holster_spot(int n, float out[3]); }
 namespace sh3q { void sim_grip_spot(int v); }
+namespace sh3q { void sim_weapon_adjust(int k, int n); void sim_weapon_adjust_reset(bool all); }
 // SH3 Quest VR (0.1.9): how long a scene of the game's has played (sh3vr.cpp), for QUEST_SIM_SKIP_SCENES.
 namespace sh3q { int sim_scene_frames(); }
 
@@ -398,6 +399,21 @@ public:
             if (gs != last_spot) {
                 last_spot = gs;
                 sh3q::sim_grip_spot(gs);
+            }
+        }
+        // SH3 (0.1.11, owner 194), "adjust_axis K" with "adjust_steps N": the VR menu's "Weapon in hand" row K (0 left /
+        // right, 1 down / up, 2 back / forward, 3 the angle) stepped N times (negative: the other way) each time the
+        // script changes N; "adjust_reset N" changed to 1: the weapon in the hand put back, 2: every weapon.
+        {
+            static int last_steps = 0, last_reset = 0;
+            const int st = (int)number("adjust_steps"), rs = (int)number("adjust_reset");
+            if (st != last_steps) {
+                last_steps = st;
+                if (st != 0) sh3q::sim_weapon_adjust((int)number("adjust_axis"), st);
+            }
+            if (rs != last_reset) {
+                last_reset = rs;
+                if (rs != 0) sh3q::sim_weapon_adjust_reset(rs == 2);
             }
         }
         Controls& c = out.controls;

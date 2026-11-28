@@ -8,7 +8,7 @@
 </div>
 <h1 align=center>Silent Hill 3 Quest VR</h1>
 
-<p align=center><b>v0.1.10</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) · unofficial fan port · testers wanted</p>
+<p align=center><b>v0.1.11</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) · unofficial fan port · testers wanted</p>
 
 Silent Hill 3 in VR on the Quest, standalone, running your own copy of the PC game. Built directly on
 [sh3-nx](https://github.com/cutarev/sh3-nx) by cutarev (the game's x86 code statically recompiled to C, then to ARM64;
@@ -23,7 +23,12 @@ Everyone is credited in [CREDITS.md](CREDITS.md) and [NOTICE](NOTICE).
 > folder or a .zip and checks it.
 
 **Download**: the APK is on the [Releases](https://github.com/moistman42069/SilentHill3-Quest-VR/releases/latest) page,
-with everything you need to install it ([0.1.10's release notes](docs/RELEASE-NOTES-0.1.10.md): no grip through her
+with everything you need to install it ([0.1.11's release notes](docs/RELEASE-NOTES-0.1.11.md): the handgun in her
+whole hand, the trigger finger always on the trigger, the gun kept in her hand at full reach, each weapon yours to move
+in her hand (VR menu, Weapon in hand), holds closer to the game's own on the melee weapons and the stun gun, the
+flamethrower held like a pistol, the left-handed beam saber's
+second hand off her forearm, Dynamic resolution that helps where the graphics are the limit, and no lock from a
+weapon drawn in the middle of one of the game's own movements; [0.1.10's](docs/RELEASE-NOTES-0.1.10.md): no grip through her
 hand, the handgun held high, each finger wraps the grip of the weapon you hold, and Open doors by hand: grip a door's
 handle and pull; [0.1.9's](docs/RELEASE-NOTES-0.1.9.md):
 a mirror shows your body as you move it, the gun in her hand and her shadow right in the scenes seen from her eyes,
@@ -43,9 +48,9 @@ the world, both sticks to recentre; [0.1.4's](docs/RELEASE-NOTES-0.1.4.md): ever
 among them; [0.1.3's](docs/RELEASE-NOTES-0.1.3.md): no screen filters
 or fuzz by default, smooth turning, gentler melee, a softer shadow, no crash on quitting; [0.1.2's](docs/RELEASE-NOTES-0.1.2.md);
 [0.1.0's](docs/RELEASE-NOTES-0.1.0.md), the first release; [0.1.1's](docs/RELEASE-NOTES-0.1.1.md)). In short:
-install SH3QuestVR-0.1.10.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
+install SH3QuestVR-0.1.11.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
 headset, open SH3 Quest VR, CHOOSE THE GAME FOLDER, then PLAY IN VR. Already on an earlier version? The launcher
-offers 0.1.10 itself (Updates). Reports from a headset are very welcome
+offers 0.1.11 itself (Updates). Reports from a headset are very welcome
 (the launcher's "Save a report to Download" holds the game's own logs).
 
 ## Which copies of Silent Hill 3 work
@@ -93,7 +98,10 @@ More in [0.1.7's release notes](docs/RELEASE-NOTES-0.1.7.md#which-copies-of-sile
   place fitted against the weapon's own mesh, her fingers round it and stopping on it, her thumb along the frame or
   round the grip, her **trigger finger on the trigger**, pulling it: the gun's trigger swings back as far as you pull.
   Each finger **wraps the grip** joint by joint, every part of it resting on the weapon, in both hands, and every hold
-  fitted to her hand as the game draws it, **none of it in the weapon**, the handgun held high on its grip (0.1.10).
+  fitted to her hand as the game draws it, **none of it in the weapon**, the handgun held high on its grip
+  (0.1.10); the melee weapons and the stun gun turned as the game's own hands hold them, the flamethrower like a
+  pistol, the handgun's web round the back of its grip, and each weapon yours to move in her hand or tilt (VR menu,
+  "Weapon in hand"), its shots always leaving the barrel as drawn (0.1.11).
   **Two-hand grips** on the guns, the pipe, the katana, the maul and the beam saber, the second hand wrapped round
   each, its spot yours to set per weapon; **Hold weapons anywhere** (off to start) takes hold wherever your other hand
   grips the weapon.
@@ -121,7 +129,8 @@ More in [0.1.7's release notes](docs/RELEASE-NOTES-0.1.7.md#which-copies-of-sile
 - **Smoother frames (AppSW)** if you want it (off to start): each frame the game gives the headset how the world moved and how far
   away it is (both eyes' motion and depth), and the headset makes every other frame itself; your hands and
   what they hold are left still, and cuts are not smeared.
-- **Dynamic resolution**: the world drawn a little smaller only while frames come late, text and hands always sharp.
+- **Dynamic resolution**: the world drawn a little smaller only while frames come late, text and hands always sharp;
+  where the headset reports the graphics' own time, each step judged by it (0.1.11).
 - **The picture** as the game draws it: no screen filters to start (no film grain, drifting fog, sharpening,
   smoothing or vignette); no lens flares, depth of field or shaking double picture (the camera's, not the world's);
   the game's effects at their place in the world, facing you, the muzzle flash at the muzzle, the lamps' glows left

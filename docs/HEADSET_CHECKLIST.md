@@ -92,10 +92,11 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
       steps. Then never again (a new run too: sh3quest_tips.ini). "Hints" off: none, the reload steps too. VR menu,
       Hints page: every line readable, none cut; "Show every hint again" brings them back.
 - [ ] 0.1.8 the trigger finger (owner 146, 151), the handgun, shotgun and submachine gun: rest your finger on the
-      controller's trigger: her index lies on the gun's own trigger, its pad on the blade; lift it off: her finger lies
-      straight along the frame, clear of the guard. Pull slowly: the gun's trigger swings back about its pin as far as
-      you pull and her finger closes with it, its pad on it the whole way, never apart and never through it; all the
-      way, it fires. sh3.log once a touch: "the right hand's trigger finger on the trigger (curl ..., spread ...);
+      controller's trigger: her index lies on the gun's own trigger, its pad on the blade; lift it off: (0.1.11, owner
+      193) it stays there, never straight out past the guard (on 0.1.8 to 0.1.10 it lay straight along the frame).
+      Pull slowly: the gun's trigger swings back about its pin as far as you pull and her finger closes with it, its
+      pad on it the whole way, never apart and never through it; all the way, it fires. sh3.log once a gun is drawn:
+      "the right hand's trigger finger on the trigger (curl ..., spread ...);
       pulled a quarter at a time it closes to ..., its pad on the blade the whole way". The flamethrower and the stun
       gun (no trigger in their models): the index closes round the grip with the others.
 - [ ] 0.1.8 every weapon gripped (owner 146-148): each gun and melee weapon from the eyes, looking down and close
@@ -153,9 +154,10 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
 - [ ] 0.1.10 the fingers on each weapon (owner 169): hold every weapon in turn and look at the hand from above, below
       and both sides: each finger round the grip (the support grip, the pump, the handle for the second hand), its
       middle segment on the grip as well as its tip, the middle joint bent most, no finger in the weapon and none
-      standing off it; the trigger finger as on 0.1.9 (on the trigger while you touch the controller's trigger,
-      following the pull; along the gun when you lift it). Left-handed the same. sh3.log "closed joint by joint" lines
-      (each with its "solved in N us"; a few each time the weapon or the hand's place on it changes, not every frame).
+      standing off it; the trigger finger on the trigger, following the pull (0.1.11: on it whether or not you touch
+      the controller's trigger; on 0.1.10 it lay along the gun when you lifted your finger). Left-handed the same.
+      sh3.log "closed joint by joint" lines (each with its "solved in N us"; a few each time the weapon or the hand's
+      place on it changes, not every frame).
 - [ ] 0.1.10 no grip through her hand (owner 172): hold the handgun and look at the hand from its right side, its left,
       above and below, close up: no part of the grip through her palm, the back of her hand or between her fingers;
       the hand high on the grip, the web of it up under the slide, the trigger finger nearly level to the trigger
@@ -186,6 +188,50 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
       locked door: the game's "locked" message. Things that are not doors (items, drawers, examine spots) are taken or
       used as the hand closes, as before. The option off: closing the hand on a door opens it at once, as on 0.1.9.
       A still opens doors at once. The Hints page lists the door's line.
+- [ ] 0.1.11 holds closer to the game's own (owners 183-186): the stun gun, the knife, the steel pipe and the maul
+      (left-handed the katana too) held one-handed, from her eyes and close up from both sides: her hand turned as
+      your real hand is (within about 10 degrees), her wrist straight, the weapon sitting in her hand as in the game's
+      own third-person hold, every finger round the grip, none of her hand in the weapon, her forearm clear of it. The
+      pipe and the maul with both hands: the second hand's every finger round the handle, its forearm clear. The
+      shotgun, the submachine gun, the right-handed katana and the beam saber as on 0.1.10. Left-handed the same.
+- [ ] 0.1.11 the handgun in her whole hand (owner 193's video): aim it and look along it from behind: the web of her
+      hand round the back of the grip under the slide, no bare grip between her palm and the back; her thumb along
+      the left of the frame, her other fingers round the front; then close up from both sides, raised and low. Your
+      finger off the controller's trigger: her trigger finger still on the gun's trigger. With both hands: the second
+      hand cups the first from below, its fingers under the first hand's, no finger or thumb through the other hand
+      or the gun. Left-handed the same, mirrored.
+- [ ] 0.1.11 the gun at full reach: hold the handgun out as far as your arm goes, then further: her hand stays on the
+      grip (sh3.log "held back toward her ... past her arm's reach", then "back at the controller").
+- [ ] 0.1.11 Weapon in hand (owner 194): with the handgun equipped, the VR menu, Hands and weapons: the line "The
+      weapon in your hand: Handgun", then each row stepped a few times: close the menu and look: the gun moved in her
+      hand that way (right is right as you hold it; left-handed too), her hand still at your controller; "Weapon
+      angle" tilts gun and hand together. Fire at a wall: the shot and the guide dot go from the muzzle along the
+      barrel as drawn. "Put this weapon back in place", then "Put every weapon back in place": back as fitted
+      (sh3.log "back at its fitted place", "every weapon back"); sh3quest_weapons.ini's InHand lines. With no weapon
+      equipped: "No weapon in your hand", nothing changes. Both hands on the handgun, a step or two each way: the
+      other hand still cups the first, nothing of it through the first (on the rig at 1 cm, vr679/vr680, clean; at
+      3 cm the grip goes into her hand and the other thumb through the back of the first, vr676: the player's own
+      choice, said in the notes).
+- [ ] 0.1.11 the flamethrower like a pistol: her hand on the grip behind the tank, upright (not turned over), the
+      thumb up the back of the frame, her forearm under the gun and clear of it, the other hand on the front as on
+      0.1.10; aim it and look along it, then from below. Left-handed the same.
+- [ ] 0.1.11 the left-handed beam saber with both hands: her right hand on the hilt below the left, the hilt's end
+      out beyond her hand, her right forearm across from the side and more than 2 cm off it, never in it; raise it
+      and look down along it, then hold it a while (her arms settle into the game's other stance).
+- [ ] 0.1.11 Dynamic resolution (on; 120 Hz, a heavy room): sh3.log "dynamic resolution: the smaller pictures help
+      (the GPU's work ...)" when a step down made the graphics quicker, or "did not make the frames quicker (the GPU's
+      work ...): the game's own work is the limit, back to N%" when it did not; the picture going back up a step at a
+      time ("the GPU has room there") once the room is quieter, not stepping down and up every second.
+- [ ] 0.1.11 two-handed holds' cost: the handgun with both hands, the second hand moved on and off its grip a few
+      times: no hitch; sh3.log "closed joint by joint" lines for the second hand only once it holds, not while it
+      moves on or off.
+- [ ] 0.1.11 a weapon drawn during one of the game's movements (the player's report: able to walk, not to use
+      anything or open the menus): take an item from the floor (her bend) and, while she bends, reach to a holster
+      and draw: the weapon comes out once she stands (sh3.log "weapon N from a holster waits: her gesture plays", then
+      "weapon N from a holster after N frames"); the action button and the menus work after. The same while she
+      flinches from a hit. Over about 3 s: "let go after N frames", the weapon left in its holster, everything usable.
+      An event of the game's held 20 s logs "the game's event step N held 20 s (...)": if the action button or the
+      menus ever stop working, save a report.
 
 ## View and comfort
 - [ ] New Game: the opening movie plays on the big cinema screen in front of you (sharp, 4:3, no stutter), with its

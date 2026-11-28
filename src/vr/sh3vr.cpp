@@ -2705,6 +2705,8 @@ struct Scale {
     // with no step down for 30 s.
     double work_sum = 0, work_mean = 0, judge_at = -1, judge_sum = 0, judge_before = 0, hold_until = -1;
     int work_n = 0, judge_n = 0, judge_skip = 0;
+    // 0.1.11: the GPU's time when a step down was taken (gpu_recent_ms; 0 unknown), and when the size last changed
+    double judge_gpu_before = 0, changed_at = 0;
 };
 Scale scale;
 double clock_seconds() {
@@ -2750,18 +2752,26 @@ void dynamic_resolution_frame() {
     }
     if (s.judge_at >= 0 && now >= s.judge_at) {
         const double after = s.judge_n > 0 ? s.judge_sum / s.judge_n : 0;
-        if (after > 0 && s.judge_before > 0 && after > s.judge_before * 0.93 && s.now < 1.0f - 1e-3f) {
+        // 0.1.11 (a player's 0.1.10 log at 120 Hz: 16 steps down taken back as "the game's own work", each with the GPU
+        // at 11 to 13 ms a frame of an 8.3 ms refresh, the pictures back at 100% for 30 s each time; 19,000 displays
+        // missed): the frames' work above is the CPU's alone, which smaller pictures never shorten. Where the GPU's
+        // time is known (gpu_recent_ms) the step is judged by it: no quicker by 7% and it is taken back, as before.
+        const double gpu_after = gpu_recent_ms();
+        const bool by_gpu = s.judge_gpu_before > 0.0 && gpu_after > 0.0;
+        const double was = by_gpu ? s.judge_gpu_before : s.judge_before * 1000.0;
+        const double is = by_gpu ? gpu_after : after * 1000.0;
+        if (was > 0 && is > 0 && is > was * 0.93 && s.now < 1.0f - 1e-3f) {
             s.now = std::min(1.0f, s.now + kScaleStep);
             s.hold_until = now + 30.0;
             s.calm_since = now;
-            rt_log("VR: frame %d: dynamic resolution: the smaller pictures did not make the frames quicker (%.2f ms a frame "
-                   "before, %.2f after): the game's own work is the limit, back to %d%%, no step down for 30 s",
-                   rt_frame, s.judge_before * 1000.0, after * 1000.0, (int)(s.now * 100.0f + 0.5f));
-        } else if (after > 0 && s.judge_before > 0) {
+            rt_log("VR: frame %d: dynamic resolution: the smaller pictures did not make the frames quicker (%s %.2f ms a "
+                   "frame before, %.2f after): the game's own work is the limit, back to %d%%, no step down for 30 s",
+                   rt_frame, by_gpu ? "the GPU's work" : "the frames' work", was, is, (int)(s.now * 100.0f + 0.5f));
+        } else if (was > 0 && is > 0) {
             static int told = 0;
             if (told++ < 5)
-                rt_log("VR: frame %d: dynamic resolution: the smaller pictures help (%.2f ms a frame before, %.2f after)",
-                       rt_frame, s.judge_before * 1000.0, after * 1000.0);
+                rt_log("VR: frame %d: dynamic resolution: the smaller pictures help (%s %.2f ms a frame before, %.2f after)",
+                       rt_frame, by_gpu ? "the GPU's work" : "the frames' work", was, is);
         }
         s.judge_at = -1;
     }
@@ -2785,6 +2795,7 @@ void dynamic_resolution_frame() {
         s.window_at = now;
         // judged a second on, past the frames that make the pictures at the new size
         s.judge_before = s.work_mean > 0 ? s.work_mean : (s.work_n > 0 ? s.work_sum / s.work_n : 0);
+        s.judge_gpu_before = gpu_recent_ms();  // (0.1.11: 0 where the GPU's time is not known)
         s.judge_at = now + 1.0;
         s.judge_sum = 0, s.judge_n = 0, s.judge_skip = 10;
     }
@@ -2802,14 +2813,32 @@ void dynamic_resolution_frame() {
         s.stepped_up_at = -1;  // it held
         s.calm_wait = kScaleCalm;
     }
+    bool room_up = false;
     if (s.now < 1.0f - 1e-3f && now - s.calm_since >= s.calm_wait) {
         s.now = std::min(1.0f, s.now + kScaleStep);
         s.stepped_up_at = now;
         s.calm_since = now;
+    } else if (s.now < 1.0f - 1e-3f && s.judge_at < 0 && now - s.changed_at >= kScaleCalm && gpu_recent_ms() > 0.0 &&
+               display_hz > 1.0f) {
+        // 0.1.11: frames late for the game's own work (the GPU with room, so no step down: above) never let 5 s pass
+        // calm, and a step down taken in a heavier scene stayed for good. A tenth up where the GPU's time there (its
+        // time now, by the pictures' area) stays under three quarters of a refresh: no step down then follows it.
+        const float up = std::min(1.0f, s.now + kScaleStep), area = (up * up) / (s.now * s.now);
+        if (gpu_recent_ms() * area < 0.75 * 1000.0 / display_hz) {
+            s.now = up;
+            s.calm_since = now;
+            room_up = true;
+        }
     }
-    if (s.now != before)
+    if (s.now != before) {
+        s.changed_at = now;
         rt_log("VR: frame %d: dynamic resolution: the 3D pictures at %d%% (%s; %ld displays missed so far)", rt_frame,
-               (int)(s.now * 100.0f + 0.5f), s.now < before ? "frames were shown late" : "the headset keeps up", missed);
+               (int)(s.now * 100.0f + 0.5f),
+               s.now < before ? "frames were shown late"
+               : room_up      ? "the GPU has room there: the late frames are the game's own work"
+                              : "the headset keeps up",
+               missed);
+    }
 }
 
 // ---------------------------------------------------------------- the GPU's time (0.1.5)

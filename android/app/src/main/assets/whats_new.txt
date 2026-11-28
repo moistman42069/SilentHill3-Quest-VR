@@ -1,3 +1,38 @@
+0.1.11:
+
+- The handgun in her whole hand: seen from behind as you aim, her palm lay on the grip's right panel with the back of
+  the grip bare, so her hand looked apart from the gun. It now sits 1 cm further back and 2 cm across: the web of her
+  hand round the back of the grip under the slide, her thumb along the left of the frame, her other fingers round the
+  front. Left-handed too; held in both hands, the second hand cups the first from below, clear of it and of the gun.
+- The trigger finger stays on the trigger while a gun is in her hand, pulling it as far as you pull yours. Before, it
+  left the trigger whenever your finger rested off the controller's trigger.
+- The gun stays in her hand at full reach: past her arm's reach the gun is held back to her hand (up to 40 cm), still
+  pointing where your controller points. Before, her hand stopped at her arm's end and the gun went on without it.
+- Weapon in hand (new, VR menu, Hands and weapons, after "Two-hand grip spot"): move the weapon you hold (or have
+  equipped) in her hand left or right, down or up, back or forward (0.5 cm a step, up to 5 cm), her hand staying at
+  your controller, or tilt it with her hand ("Weapon angle"). Per weapon, saved at once; its shots, flash and guide
+  dot always leave the barrel as drawn. "Put this weapon back in place" or "Put every weapon back in place" undo it.
+  Every weapon starts as fitted.
+- Holds closer to the game's own: the game's own models of Heather holding each weapon were the guide. Her hand on
+  the stun gun, knife, steel pipe and maul (and the katana, left-handed) now turns within about 10 degrees of your
+  real hand (on 0.1.10, 20 to 40 degrees off it), each fitted again to her hand as drawn, none of it in the weapon;
+  the pipe's and maul's second hands were fitted again with them. The shotgun's and submachine gun's holds stay as
+  they were.
+- The flamethrower is held like a pistol by its grip behind the tank, the thumb up the back of the frame. On 0.1.10
+  her hand was turned over on it and the gun's body went into her forearm. Left-handed too.
+- Left-handed beam saber in both hands: the hilt no longer runs into her right forearm; that hand holds the hilt
+  below the other.
+- Dynamic resolution helps where the headset's graphics are the limit. A player's log at 120 Hz showed each smaller
+  step taken back a second later, judged by the game's own work, which a smaller picture never shortens, while the
+  graphics took longer than a refresh. A step is now judged by the graphics' own time, and the picture goes back up
+  once they have room.
+- Two-handed holds cost less: the second hand's fingers were fitted to the grip again every frame while it moved on or
+  off (2 to 4 ms each on the headset). Now they close as they meet it meanwhile and wrap it once it holds.
+- A weapon drawn or put away while Heather plays one of the game's own movements (bending for an item, an event's
+  gesture, the game's reload) or a hit reaction now waits until that is over. Before, it could cut the movement short
+  and leave the game waiting on it: the action button and the menus dead. The log also notes any event of the game's
+  that holds for 20 seconds.
+
 0.1.10:
 
 - No more grip through her hand: on 0.1.9 the handgun's grip ran through the back of her palm (each hold was worked

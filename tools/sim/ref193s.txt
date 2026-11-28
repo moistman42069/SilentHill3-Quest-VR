@@ -1,0 +1,10 @@
+# SH3 Quest VR, the PC rig (session 39, owner 193): the game's own rigid gripping hands (SH3_GRIP_HAND=1) on every weapon,
+# held still at the pictures' own pose, each written by SH3_REF_DUMP (sh3vr_combat.cpp ref_dump) for the grip fit's
+# reference (SH3_FIT_REF). Run as pics383 (SH3_EQUIP="1,2,3,8,4,5,6,7,9,10" SH3_EQUIP_EVERY=600), with
+# SH3_GRIP_HAND=1 SH3_REF_DUMP=C:/SH3Quest/ref193; one picture a weapon from the eyes. ref193s: the shotgun alone (SH3_EQUIP=2).
+7320 right_first_touch 1
+7330 rh_x -0.12
+7330 rh_y 0.22
+7330 rh_z 0.05
+7426 shot r1-shotgun
+7500 quit 0

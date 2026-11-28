@@ -26,6 +26,8 @@ Put away: hold it at its holster and let go.
 Two hands: off grip on the foregrip of a long gun, the pipe, katana or maul (under the handgun to steady it). Where the
 second hand takes hold, per weapon: VR menu, Hands and weapons, "Two-hand grip spot" (Adjust, then take hold where
 you want it; or reset the weapon in your hand, or every weapon).
+Weapon in hand: VR menu, Hands and weapons, "Weapon in hand" rows: move the weapon in her hand (left/right, down/up,
+back/forward) or tilt it ("Weapon angle"), per weapon; its shots leave the barrel as drawn.
 Aim: where the gun points; the red guide dot shows it.
 Melee: a real swing hits where the weapon went. Punches land half the weakest weapon's hit; a gun swung hard hits like
 a pipe.

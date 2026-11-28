@@ -44,10 +44,18 @@ std::string note;             // a line at the foot (what changed)
 // The rows of a page (and the action rows the View page starts with; the Hints page's action and its lines).
 constexpr const char* kRecentre = "Recentre the view now";
 constexpr const char* kHintsAgain = "Show every hint again";
+// 0.1.11 (owner 194: "lets add an option to adjust gun positions (left right up down, etc) keeping aiming and bullet
+// direction proper an connected to the gun"): on Hands and weapons, after the Two-hand grip spot, the weapon in her hand
+// (drawn, else equipped) moved in her hand or tilted, per weapon, and put back (sh3vr_combat.cpp weapon_adjust_*).
+constexpr const char* kAdjustBack = "Put this weapon back in place";
+constexpr const char* kAdjustBackAll = "Put every weapon back in place";
+const char* const kAdjustNames[4] = {"Weapon in hand: left / right", "Weapon in hand: down / up",
+                                     "Weapon in hand: back / forward", "Weapon angle: down / up"};
 struct Item {
     const OptionRow* row;     // null: an action, or a line to read
     const char* action;       // null with no row: `line`
     std::string line;
+    int adjust = -1;          // 0.1.11: a "Weapon in hand" row (its name in `line`): weapon_adjust_text / _step's k
 };
 std::vector<Item> items;
 
@@ -63,8 +71,19 @@ void build_items() {
     const OptionRow* rows = option_rows(n);
     const char* const* pages = option_pages(np);
     if (page == 1) items.push_back({nullptr, kRecentre, ""});
-    for (int i = 0; i < n; i++)
-        if (!std::strcmp(rows[i].page, pages[page])) items.push_back({&rows[i], nullptr, ""});
+    for (int i = 0; i < n; i++) {
+        if (std::strcmp(rows[i].page, pages[page])) continue;
+        items.push_back({&rows[i], nullptr, ""});
+        if (!std::strcmp(rows[i].key, "grip_spot")) {
+            std::string name;
+            items.push_back({nullptr, nullptr,
+                             weapon_adjust_name(name) ? "The weapon in your hand: " + name + " (its shots follow it)"
+                                                      : std::string("No weapon in your hand: equip one to place it")});
+            for (int k = 0; k < 4; k++) items.push_back({nullptr, nullptr, kAdjustNames[k], k});
+            items.push_back({nullptr, kAdjustBack, ""});
+            items.push_back({nullptr, kAdjustBackAll, ""});
+        }
+    }
     if (hints_page()) {
         items.push_back({nullptr, kHintsAgain, ""});
         std::vector<std::string> lines;
@@ -127,6 +146,19 @@ void draw() {
             fill(40, y, 5, kRowH - 4, kRust);
         }
         const Item& it = items[i];
+        if (it.adjust >= 0) {
+            // a "Weapon in hand" row (0.1.11): drawn as a number row
+            text(64, y + 32, 26, on ? kBright : kText, it.line.c_str());
+            const std::string val = weapon_adjust_text(it.adjust);
+            const int vw = text_w(24, val.c_str());
+            const int vx = kW - 96 - vw;
+            text(vx, y + 31, 24, on ? kBright : kText, val.c_str());
+            if (on) {
+                text(vx - 40, y + 31, 24, kRust, "<");
+                text(kW - 80, y + 31, 24, kRust, ">");
+            }
+            continue;
+        }
         if (!it.row && !it.action) {
             // a hint's line (0.1.7): smaller, to fit the row
             text(64, y + 30, 18, on ? kBright : kText, it.line.c_str());
@@ -166,11 +198,33 @@ void draw() {
 void change(int dir) {
     if (sel < 0 || sel >= (int)items.size()) return;
     const Item& it = items[sel];
+    if (it.adjust >= 0) {
+        std::string name;
+        if (!weapon_adjust_name(name)) note = "No weapon in your hand: equip one first";
+        else {
+            weapon_adjust_step(it.adjust, dir);
+            note = name + ": " + weapon_adjust_text(it.adjust);
+        }
+        rt_log("VR menu: %s = %s", it.line.c_str(), weapon_adjust_text(it.adjust).c_str());
+        buzz(point_hand, 0.2f, 0.02f, 200.0f);
+        dirty = true;
+        return;
+    }
     if (!it.row && !it.action) return;  // a hint's line: only to read
     if (!it.row) {
         if (it.action == kHintsAgain) {
             tip_reset_all();
             note = "Every hint will show again";
+        } else if (it.action == kAdjustBack || it.action == kAdjustBackAll) {
+            const bool all = it.action == kAdjustBackAll;
+            std::string name;
+            const bool any = weapon_adjust_name(name);
+            if (!all && !any) note = "No weapon in your hand: equip one first";
+            else {
+                weapon_adjust_reset(all);
+                note = all ? std::string("Every weapon back in place") : name + " back in place";
+            }
+            rt_log("VR menu: %s (%s)", it.action, note.c_str());
         } else {
             request_recentre();
             note = "View recentred";
@@ -292,7 +346,8 @@ void menu_update(const Controls& c, bool point_valid, float u, float v, bool pre
             } else if (new_hover_row >= 0) {
                 sel = new_hover_row;
                 const Item& it = items[sel];
-                const bool down = it.row && it.row->kind != Kind::kSwitch && px < kW - 96 - 160;
+                const bool down =
+                    ((it.row && it.row->kind != Kind::kSwitch) || it.adjust >= 0) && px < kW - 96 - 160;
                 change(down ? -1 : 1);
             }
         }
