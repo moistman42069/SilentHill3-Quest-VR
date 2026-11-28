@@ -1,8 +1,8 @@
 # Handoff, 2026-11-28, session 41: 0.1.11 published
 
 Read docs/HANDOFF-2026-11-28-SESSION40.md (and 38b before it) for what 0.1.11 holds. This session took session 40's
-"Next" (owner 195: "was working in another session. pick up from where it left off. miss/forget nothing. make no
-mistakes. proceed with list"; 196: "proceed with list").
+"Next" (owner 197: "was working in another session. pick up from where it left off. miss/forget nothing. make no
+mistakes. proceed with list"; 198: "proceed with list").
 
 ## Published
 
