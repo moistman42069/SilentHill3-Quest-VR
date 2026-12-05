@@ -215,12 +215,29 @@ nothing") rebuilt its record from its transcript and its files. Its own notes: C
   Release commit 557c38d (the Codex credit in its body), annotated tag v0.1.12, main and the tag pushed, gh release
   "Silent Hill 3 Quest VR 0.1.12" (releases/latest; its asset digest and a fresh download match), the APK copied to
   C:/SH3Quest/SH3QuestVR-0.1.12.apk.
+- Owner after 0.1.12: issues 1-3 left open, no reply ("Leave them open"). "fix whatever was leftover": build 418
+  (sh3vr_ik.cpp: an arm all but straight, its elbow's circle under 2 cm round, within 1 cm of its best counted apart;
+  vr1763 let-go passes, the 7 frames counted apart).
+- Owner: "take hold where you want it" the default for two hands, "more natural and accurate for each gun", "regress
+  nothing", "one hand pistol grip is great": Hold weapons anywhere (grip_anywhere) on to start, defaults 7 (sh3vr.cpp
+  kDefaultsVersion, Options.DEFAULTS_VERSION and Config.newDefaults: turned on once; the launcher's space_warp reset
+  now only for version < 5). update_two_hand (sh3vr_combat.cpp): within 12 cm of the two-hand grip, that grip (419's
+  vr1764: hands 6-12 cm off took nothing); farther, only a part 3.5 cm round at most (vr1767: flat under the
+  flamethrower), never within 8 cm of the main hand's grip, and only where surface_hold_at fits (cached; vr1767's SMG
+  held air). tools/sim/anywhere419.txt: every weapon at 16 cm ahead, 14 behind, 8 ahead; vr1770 (421) clean.
+- Owner 258 ("as quick as can be ... 50 minutes? fuck no"): on build 421 only the runs the change reaches: 1770-1779
+  (anywhere, holsters, Weapon in hand rows) and checks1798.sh J 1798-1800 (melee, let-go, reload: = 0.1.12's
+  vr1747/vr1735 within 1.3%); pics383/lefty384 on 420 (vr1768/1769) = 417's; batches C-D stand from 0.1.12. All 13
+  pass ik_check (18,000 frames). melee258 never gives the stun gun (its stun gun pictures show the maul): the script.
+- **0.1.13 published.** SH3QuestVR-0.1.13.apk 9,842,830 bytes, SHA-256
+  eaea15984d7de5de2be02d55b4fc71bbe60ad8695fe9cbbdaa804e7e7ea838a4, the same certificate; apkcheck against 0.1.12's
+  ALL CHECKS PASS. Release commit f8499ea, tag v0.1.13, gh release (asset digest and a fresh download match), the APK
+  copied to C:/SH3Quest.
 
 ## Next, in order
 
 (Session 58's steps 1-2 done in session 59, builds 407-413; step 3's docs drafted.)
-Session 62: steps 1-3 done (0.1.12 published, above). Left: ask the owner about replying to or closing issues 1-3;
-then players' reports on 0.1.12.
+Session 62: 0.1.12 and 0.1.13 published (above); issues 1-3 left open (owner). Next: players' reports on 0.1.13.
 
 1. Read the release set on build 416 whole (release416.sh: checks1683.sh A-D 1683-1719, checks1720.sh, checks1721.sh
    1721-1722; above); a fault found: fix, one build, the runs it reaches.
