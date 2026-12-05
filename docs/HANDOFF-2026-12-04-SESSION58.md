@@ -257,12 +257,39 @@ nothing") rebuilt its record from its transcript and its files. Its own notes: C
   ALL CHECKS PASS. Release commit a64fa8a, tag v0.1.14, gh release (releases/latest; asset digest and a fresh download
   match), the APK copied to C:/SH3Quest.
 
+## Session 64 (2026-12-05; owner 260 with a 0.1.14 video and logs: "By floaty, I meant ... my grip isn't actually
+## touching the gun ... It shouldn't just grip the air", "the elbow ... should kind of be like lower"; owner 261: "I
+## just want, by default, the option to just grab the gun anywhere ... not any other extra toggle is on unnecessarily")
+
+- The headset's sh3vr.ini had grip_spot = 1 (Two-hand grip spot on Adjust): every take saved the handgun's spot 4-9 cm
+  off its natural grip, and resolve_moved_hold drew the natural pose there, on the air.
+- Build 423 (AUDIT row 240): sh3vr_combat.cpp moved_air_cm / moved_in_air / second_offset_raw (a moved spot with no
+  part to wrap: the natural grip), adjust_fits (Hold weapons anywhere's rules for Adjust), Adjust once (saves only on a
+  part, else the natural grip, then grip_spot 0); sh3vr.cpp kDefaultsVersion 8 + Options.java DEFAULTS_VERSION 8 +
+  Config.java version < 8: grip_spot = 3 once (update_two_hand clears every weapon's spot, then As saved); the VR
+  menu's choice renamed "Adjust once: take hold where you want it". Its elbow lowering ran before the wrist's limit,
+  which took the same place back (vr1807 = vr1770 by eye: the handgun's left forearm still level from far out).
+- Build 424: the elbow lowering moved after the wrist's limit (arm_to, before st.wl_tier): the off arm on the second
+  grip turned 60% toward down + 0.35 out round the shoulder-hand line, less (45, 30, 15%) where the forearm would come
+  within 18 cm of the eyes or the elbow within 13 cm of her trunk. ik_check's wrist past its range rose (vr1814 1997
+  hand-frames against vr1803's 1433, vr1815 2482 against vr1804's 1377; "identified, not failed": on these holds the
+  wrist was past its range at every place round the circle already); every picture checked whole looked natural.
+- Runs on 424: vr1812 (handgun holds, against 423's vr1808), vr1813 (anywhere419 against vr1770), vr1814/vr1815
+  (pics383/lefty384 against vr1803/vr1804), vr1816 (let-go against vr1805, its 7 straight-arm frames as before), vr1817
+  (adjust0115b: Adjust once, 16 cm ahead in the air nothing taken), vr1818 (adjust0115 with the headset's saved spot
+  2.7 5.1 -5.0: natural grip, Adjust's take saved as natural, back to As saved). All pass ik_check. Build 423's batch
+  was stopped at vr1809 (deleted); checks1807.sh, checks1812.sh, checks1817.sh, checks1818.sh in C:/SH3Quest.
+- **0.1.15 published.** SH3QuestVR-0.1.15.apk 9,847,062 bytes, SHA-256
+  f1f514897acec5539a9ee8a1a3edc6f2b17e2b64a4d4e65267d19e6223e401c6, the same certificate; apkcheck against 0.1.14's
+  ALL CHECKS PASS. Release commit 061b6ba, tag v0.1.15, gh release (releases/latest; asset digest and a fresh download
+  match), the APK copied to C:/SH3Quest.
+
 ## Next, in order
 
 (Session 58's steps 1-2 done in session 59, builds 407-413; step 3's docs drafted.)
 Session 62: 0.1.12 and 0.1.13 published (above); issues 1-3 left open (owner).
-Session 63: 0.1.14 published (above). Next: players' reports on 0.1.14 (the free thumb, the second hand's take, the
-elbow on a headset).
+Session 63: 0.1.14 published (above). Session 64: 0.1.15 published (above). Next: players' reports on 0.1.15 (the
+other hand on the gun, never the air; the other elbow lower; Two-hand grip spot reading As saved after updating).
 
 1. Read the release set on build 416 whole (release416.sh: checks1683.sh A-D 1683-1719, checks1720.sh, checks1721.sh
    1721-1722; above); a fault found: fix, one build, the runs it reaches.
