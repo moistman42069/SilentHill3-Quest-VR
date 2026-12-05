@@ -111,6 +111,10 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
 - [ ] 0.1.8 Hold weapons anywhere (Hands and weapons, off to start): on, grip a gun's barrel or slide or a pipe's
       shaft with the other hand: it takes hold there, wrapped round that part; off, it takes each weapon's two-hand
       grip. A Two-hand grip spot moved 2 cm or more off the natural grip wraps the part there too.
+- [ ] 0.1.15 Both hands on the handgun: the other hand closes round the gun (its two-hand grip, or a part it can
+      close round), never on the air beside it; 16 cm ahead of the gun it takes nothing. Its elbow hangs down and a
+      little out, the forearm rising to the grip from below (not level from far out at her side). After updating, the
+      VR menu's Two-hand grip spot reads As saved; Adjust once sets one spot and goes back to As saved.
 - [ ] 0.1.14 The free thumb: with your thumb on the stick or a button her thumb folds in along her palm (never out to
       the side, hooked); thumb lifted with the grip closed, a thumbs up; a fist tucks it over her fingers. The other
       hand grips a weapon at once and lets go at once (no float onto or off the grip). Her elbow never snaps round,

@@ -61,7 +61,7 @@ const char* const kFlashlight[] = {"Where you look", "Where Heather faces (the g
 const char* const kExtraVibration[] = {"Off", "Pickups", "The whole world"};
 // 0.1.7 (owner message 124): the two-hand grip's spot on each weapon (sh3vr_combat.cpp update_two_hand). Only in the VR
 // menu: "Adjust" and "Back to ..." are for a moment (the launcher, which writes sh3vr.ini whole, leaves it "As saved").
-const char* const kGripSpot[] = {"As saved", "Adjust: take hold where you want it", "Reset the weapon in your hand",
+const char* const kGripSpot[] = {"As saved", "Adjust once: take hold where you want it", "Reset the weapon in your hand",
                                  "Reset every weapon"};
 // 0.1.8 (owner message 146: "make sure the melee isnt too senstiive off the bat"): how hard a real swing must be.
 const char* const kSwingNeeded[] = {"Light", "Normal", "Hard"};
@@ -283,8 +283,9 @@ void device_defaults() {
 // The defaults' version sh3vr.ini is written with (the launcher's Options.DEFAULTS_VERSION): 3 from 0.1.3, 4 from
 // 0.1.4 (Smoother frames on to start, now that the motion is drawn), 5 from 0.1.5 (Smoother frames off, Render
 // resolution 1.0x on every headset, the ghost hands and Heather's shadow off), 6 from 0.1.6 (every Performance option
-// put back to its default once: owner 121), 7 from 0.1.13 (Hold weapons anywhere on once: the owner's new default).
-constexpr int kDefaultsVersion = 7;
+// put back to its default once: owner 121), 7 from 0.1.13 (Hold weapons anywhere on once: the owner's new default), 8
+// from 0.1.15 (Two-hand grip spot off Adjust and every weapon's saved two-hand grip spot cleared once: owner 261).
+constexpr int kDefaultsVersion = 8;
 
 void load_options() {
     device_defaults();
@@ -421,6 +422,20 @@ void load_options() {
         const bool saved = save_options();
         rt_log("VR: sh3vr.ini from before 0.1.13 (defaults %d): Hold weapons anywhere %s once (was %s)%s", defaults,
                opt.grip_anywhere ? "on" : "off", had ? "on" : "off", saved ? "" : "; the file could not be saved");
+    }
+    if (defaults < 8) {
+        // 0.1.15 (owner 261: "I just want, by default, the option to just grab the gun anywhere ... I don't want it to
+        // be on some adjust shit where it's saving positions and adjusting ... make sure we don't have one on
+        // unnecessarily"): Two-hand grip spot's Adjust left on had saved the handgun's spot on the air. Once: the row
+        // set to Reset every weapon, which update_two_hand carries out on the first frame (every weapon's two-hand grip
+        // spot back to its natural one in sh3quest_weapons.ini) and sets back to As saved. Hold weapons anywhere stays
+        // as it is (on from 0.1.13). The launcher's Config.newDefaults does the same.
+        const int had = opt.grip_spot;
+        opt.grip_spot = 3;
+        const bool saved = save_options();
+        rt_log("VR: sh3vr.ini from before 0.1.15 (defaults %d): Two-hand grip spot was %s; every weapon's two-hand grip "
+               "spot cleared once, then As saved%s", defaults, kGripSpot[std::clamp(had, 0, 3)],
+               saved ? "" : "; the file could not be saved");
     }
 }
 

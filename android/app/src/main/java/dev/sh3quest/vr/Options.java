@@ -51,8 +51,9 @@ class Options {
     /** 4 from 0.1.4 (Smoother frames on); 5 from 0.1.5 (Smoother frames off, Render resolution 1.0x, ghost hands and
      *  Heather's shadow off):
      *  Config.newDefaults puts each version's changes in once, as sh3vr.cpp load_options does. */
-    static final int DEFAULTS_VERSION = 7;  // 6 from 0.1.6: every Performance option at its default once (owner 121);
-                                           // 7 from 0.1.13: Hold weapons anywhere on once (the owner's new default)
+    static final int DEFAULTS_VERSION = 8;  // 6 from 0.1.6: every Performance option at its default once (owner 121);
+                                           // 7 from 0.1.13: Hold weapons anywhere on once (the owner's new default);
+                                           // 8 from 0.1.15: Two-hand grip spot off Adjust, saved spots cleared once
     /** 0.1.5 (the owner's 0.1.4 report: "keep appsw off by default going forward"): Smoother frames (AppSW) off to start
      *  (sh3vr_internal.h space_warp the same); 0.1.4 had it on at 120 Hz, which the game could not feed. */
     static final boolean SPACE_WARP_ON = false;

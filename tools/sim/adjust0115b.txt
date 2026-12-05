@@ -1,0 +1,63 @@
+# SH3 Quest VR, the PC rig (session 64, 0.1.15): adjust0115.txt without its D, so Adjust once meets the hand 16 cm
+# ahead in the air first (E: nothing taken, the row stays on Adjust once), then 5 cm up and 5 ahead (F: taken, saved as
+# the natural grip, the row back to As saved), then G as there. Run as adjust0115.txt (grip_spot = 1, defaults 8).
+7320 right_first_touch 1
+7330 rh_x -0.12
+7330 rh_y 0.22
+7330 rh_z 0.05
+# --- E: Adjust, the hand 16 cm ahead in the air
+7576 lh_at_second 1
+7576 lh_x 0
+7576 lh_y 0
+7576 lh_z -0.16
+7586 left_grip 1
+7666 shot E-far-eyes
+7671 view_free 1
+7671 view_x -0.12
+7671 view_y -0.12
+7671 view_z -0.30
+7671 view_yaw -90
+7681 shot E-far-closeleft
+7686 view_free 0
+7686 view_yaw 0
+7691 left_grip 0
+7691 lh_at_second 0
+# --- F: Adjust, the hand 5 cm up and 5 ahead in the air
+7716 lh_at_second 1
+7716 lh_x 0
+7716 lh_y 0.05
+7716 lh_z -0.05
+7726 left_grip 1
+7806 shot F-near-eyes
+7811 view_free 1
+7811 view_x -0.12
+7811 view_y -0.12
+7811 view_z -0.30
+7811 view_yaw -90
+7821 shot F-near-closeleft
+7826 view_x -0.60
+7826 view_y -0.10
+7826 view_z -0.25
+7836 shot F-near-arm
+7841 view_free 0
+7841 view_yaw 0
+7846 left_grip 0
+7846 lh_at_second 0
+# --- G: As saved, Hold weapons anywhere, the same place
+7871 lh_at_second 1
+7871 lh_x 0
+7871 lh_y 0.05
+7871 lh_z -0.05
+7881 left_grip 1
+7961 shot G-anywhere-eyes
+7966 view_free 1
+7966 view_x -0.60
+7966 view_y -0.10
+7966 view_z -0.25
+7966 view_yaw -90
+7976 shot G-anywhere-arm
+7981 view_free 0
+7981 view_yaw 0
+7986 left_grip 0
+7986 lh_at_second 0
+8030 quit 0

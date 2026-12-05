@@ -1171,8 +1171,29 @@ const Calib& calib_of(int w) {
 // the player's own two-hand grip spot, per weapon, as moved from its natural one in the weapon's own axes (model units;
 // "right" the weapon's right as a right-handed player holds it, mirrored for a left-handed one).
 constexpr float kSecondMostCm[3] = {10.0f, 10.0f, 30.0f};  // right, up, forward: each way
-Vec3 second_offset(const WeaponFrame& f) {
+// 0.1.15 (owner 260, the 0.1.14 video: Two-hand grip spot on Adjust, the handgun's spot saved 4 to 9 cm off its natural
+// grip where no part of the gun lies, her left hand drawn closed there on the air: "my grip isn't actually touching the
+// gun ... It should only really grip when it is on the gun. And if anything, it'll just snap to a good grip point on
+// the gun. It shouldn't just grip the air"): a moved spot with no part there to wrap (resolve_moved_hold) is not used,
+// the natural grip is (its cm here: that spot's, NaN for none).
+float moved_air_cm[kProfiles][3];
+bool moved_in_air(int p) {
+    static bool init = false;
+    if (!init) {
+        for (auto& a : moved_air_cm) a[0] = a[1] = a[2] = std::nanf("");
+        init = true;
+    }
+    const float* cm = calib[p].second_cm;
+    return cm[0] == moved_air_cm[p][0] && cm[1] == moved_air_cm[p][1] && cm[2] == moved_air_cm[p][2];
+}
+Vec3 second_offset_raw(const WeaponFrame& f) {
     if (f.profile < 0 || f.profile >= kProfiles) return Vec3{};
+    const float* cm = calib[f.profile].second_cm;
+    const float u = 0.01f * kUnitsPerMetre;
+    return (f.right * (f.mirror ? -cm[0] : cm[0]) + f.up * cm[1] + f.fwd * cm[2]) * u;
+}
+Vec3 second_offset(const WeaponFrame& f) {
+    if (f.profile < 0 || f.profile >= kProfiles || moved_in_air(f.profile)) return Vec3{};
     const float* cm = calib[f.profile].second_cm;
     const float u = 0.01f * kUnitsPerMetre;
     return (f.right * (f.mirror ? -cm[0] : cm[0]) + f.up * cm[1] + f.fwd * cm[2]) * u;
@@ -2320,11 +2341,13 @@ void resolve_moved_hold(const WeaponFrame& f, int h) {
     moved_hold = SurfaceHold{};
     moved_hold.profile = f.profile;
     std::memcpy(moved_hold.key, key, sizeof key);
+    moved_in_air(f.profile);  // (its NaNs set once)
+    moved_air_cm[f.profile][0] = moved_air_cm[f.profile][1] = moved_air_cm[f.profile][2] = std::nanf("");
     if (std::sqrt(cm[0] * cm[0] + cm[1] * cm[1] + cm[2] * cm[2]) < 2.0f || grip_fit_mode() == 0) return;
     if (native_of(f.profile, kLeft) && !f.mirror && main_hand() == kRight && !finger_drawn(f.profile)) return;
     const Hold& hd = *f.hold;
     SurfaceHold s;
-    if (surface_hold_at(f, h, second_natural(f) + second_offset(f), mirrored_dir(f, hd.second_rod),
+    if (surface_hold_at(f, h, second_natural(f) + second_offset_raw(f), mirrored_dir(f, hd.second_rod),
                         mirrored_dir(f, hd.second_palm), 0.08f / f.scale, s)) {
         std::memcpy(s.key, key, sizeof key);
         moved_hold = s;
@@ -2332,9 +2355,40 @@ void resolve_moved_hold(const WeaponFrame& f, int h) {
                "fist at %.1f %.1f %.1f along %.2f %.2f %.2f, its palm toward %.2f %.2f %.2f (model)", rt_frame,
                weapon_name(game.weapon), cm[0], cm[1], cm[2], h == kLeft ? "left" : "right", s.at.x, s.at.y, s.at.z,
                s.rod.x, s.rod.y, s.rod.z, s.palm.x, s.palm.y, s.palm.z);
-    } else
+    } else {
+        // 0.1.15 (owner 260: "it'll just snap to a good grip point on the gun. It shouldn't just grip the air"; was the
+        // natural grip's pose moved there, on the air): the natural grip (second_offset leaves this spot out)
+        for (int k = 0; k < 3; k++) moved_air_cm[f.profile][k] = cm[k];
         rt_log("VR: frame %d: %s's moved two-hand grip spot (%.1f %.1f %.1f cm): no part of it within 8 cm to wrap; the "
-               "natural grip's pose moved there", rt_frame, weapon_name(game.weapon), cm[0], cm[1], cm[2]);
+               "hand takes the natural two-hand grip instead", rt_frame, weapon_name(game.weapon), cm[0], cm[1], cm[2]);
+    }
+}
+
+// 0.1.15 (owner 260): for Two-hand grip spot's Adjust, whether her other hand, where it is, can be laid on a part of the
+// weapon of frame f, by Hold weapons anywhere's rules (a part a fist closes round, 3.5 cm round at most, its surface
+// within 5 cm, none within 8 cm of the main hand's grip, surface_hold_at with the controller's own turn); tried again only
+// once the hand moves a centimetre or half a second has passed.
+bool adjust_fits(const WeaponFrame& f, int oh) {
+    static Vec3 tried_spot{};
+    static int tried_profile = -1, tried_frame = -1000;
+    static bool tried_fits = false;
+    const Vec3 spot = model_of(f, body_shown[oh].position);
+    if (tried_profile == f.profile && length(spot - tried_spot) * f.scale <= 0.01f && rt_frame - tried_frame <= 36 &&
+        rt_frame >= tried_frame)
+        return tried_fits;
+    tried_spot = spot, tried_profile = f.profile, tried_frame = rt_frame, tried_fits = false;
+    Vec3 on_line;
+    float surface = 0;
+    const int part = part_near(f, spot, on_line, surface);
+    if (part < 0 || length(on_line - f.palm) * f.scale < 0.08f || surface * f.scale >= 0.05f) return false;
+    Cap caps[kCapMax];
+    shape_caps(f, caps);
+    if (caps[part].r * f.scale > 0.035f) return false;
+    const float px = oh == kLeft ? 1.0f : -1.0f;
+    SurfaceHold s;
+    tried_fits = surface_hold_at(f, oh, spot, model_dir(f, rotate(hands[oh].grip.orientation, Vec3{0, 0, -1})),
+                                 model_dir(f, rotate(hands[oh].grip.orientation, Vec3{px, 0, 0})), 0.07f / f.scale, s);
+    return tried_fits;
 }
 
 // The other hand on the weapon's second grip, or reaching for it (LIST 26). Weapons with a measured hold: the second
@@ -2417,6 +2471,12 @@ void update_two_hand() {
         if (length(nat - tip) > length(back - tip)) back = nat;
         back = back + normalized(back - tip) * 0.10f;
         away = seg_seg(body_shown[oh].position, body_shown[oh].position, back, tip), limit = 0.10f;
+        // 0.1.15 (owner 260: "It should only really grip when it is on the gun ... It shouldn't just grip the air"):
+        // near its line but farther than 12 cm from its two-hand grip, taken only where her hand can be laid on a part
+        // of it (as Hold weapons anywhere takes one), else nothing is taken
+        if (away < limit && length(body_shown[oh].position - frame_point(wf_one_hand, second_natural(wf_one_hand))) >= 0.12f &&
+            !adjust_fits(wf_one_hand, oh))
+            away = 1.0f, limit = 0.0f;
     } else if (wf_one_hand.placed && opt.grip_anywhere && !o.on_foregrip) {
         // 0.1.8 (owner message 146): Hold weapons anywhere. Within 6 cm of the natural grip (its fitted place): that grip;
         // else the part of the weapon nearest the hand, within 5 cm of its surface, wrapped where the hand is
@@ -2509,13 +2569,24 @@ void update_two_hand() {
             const float u = 0.01f * kUnitsPerMetre;
             const float cm[3] = {dot(d, f.right) / u * (f.mirror ? -1.0f : 1.0f), dot(d, f.up) / u, dot(d, f.fwd) / u};
             Calib& c = calib[f.profile];
-            for (int k = 0; k < 3; k++) c.second_cm[k] = std::clamp(cm[k], -kSecondMostCm[k], kSecondMostCm[k]);
+            // 0.1.15 (owner 260: "it'll just snap to a good grip point on the gun"): where no part of the weapon lies
+            // under her hand, its natural two-hand grip, not the air there
+            const bool on_part = adjust_fits(f, oh);
+            for (int k = 0; k < 3; k++)
+                c.second_cm[k] = on_part ? std::clamp(cm[k], -kSecondMostCm[k], kSecondMostCm[k]) : 0.0f;
             write_default_calibration();
             buzz(oh, 0.5f, 0.06f);
             hand_sound(kSoundUse, world_point(o.grip.position), 0);
+            // 0.1.15 (owner 261: "I don't want it to be on some adjust shit where it's saving positions and adjusting
+            // ... not any other extra toggle is on unnecessarily"): Adjust is done once it has set the spot; the row
+            // goes back to As saved
+            opt.grip_spot = 0;
+            const bool saved = save_options();
             rt_log("VR: frame %d: %s's two-hand grip set where the %s hand took hold: %.1f cm right, %.1f up, %.1f "
-                   "forward of its natural spot (saved in sh3quest_weapons.ini)", rt_frame, weapon_name(game.weapon),
-                   oh == kLeft ? "left" : "right", c.second_cm[0], c.second_cm[1], c.second_cm[2]);
+                   "forward of its natural spot (%s; saved in sh3quest_weapons.ini); Two-hand grip spot back to As "
+                   "saved%s", rt_frame, weapon_name(game.weapon), oh == kLeft ? "left" : "right", c.second_cm[0],
+                   c.second_cm[1], c.second_cm[2], on_part ? "on a part of it" : "no part there: its natural grip",
+                   saved ? "" : " (sh3vr.ini could not be saved)");
         }
     } else if (!on && o.on_foregrip)
         rt_log("VR: frame %d: the %s hand left %s's second grip: %.2f m out (over %.2f)", rt_frame,

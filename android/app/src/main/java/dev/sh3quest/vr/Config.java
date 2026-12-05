@@ -137,6 +137,12 @@ final class Config extends Options {
             // hand"): Hold weapons anywhere on once, whatever was saved (sh3vr.cpp load_options the same).
             vr.put("grip_anywhere", "1");
         }
+        if (version < 8) {
+            // 0.1.15 (owner 261: "just grab the gun anywhere ... not any other extra toggle is on unnecessarily"): the VR
+            // menu's Two-hand grip spot set to Reset every weapon once, which the game carries out as it starts (every
+            // weapon's saved two-hand grip spot cleared) and sets back to As saved (sh3vr.cpp load_options the same).
+            vr.put("grip_spot", "3");
+        }
         try {
             writeVr();
         } catch (IOException e) {

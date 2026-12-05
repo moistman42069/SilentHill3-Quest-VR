@@ -2349,6 +2349,35 @@ void arm_to(Bone* B, int h, const Pose& pose, const float curl[5], bool ghost) {
                     }
                 }
             }
+            // 0.1.15 (owner 260, the 0.1.14 video: her left arm on the handgun's two-hand grip, its forearm across the
+            // view from far out at her side: "the elbow shouldn't really be sticking out to the left so much. It should
+            // kind of be lower, a more natural looking elbow point, like most games where you're holding it"): VRArmIK
+            // put that elbow 98 degrees round from straight down (out level with the shoulder), and the wrist's limit
+            // above, with the hand wrapped round the main fist past its range at every place round the circle (22 to 91
+            // degrees to the side, vr1803 frame 7800), took the least past, 45 degrees round from it. As most games pose
+            // a two-handed hold, her other arm on the weapon's second grip (combat_two_hand_ease, 0 off it to 1 on it)
+            // has its elbow turned from there toward down and a little out round the shoulder-hand line, 60% of the way
+            // (less where that would bring her forearm nearer the eyes than 18 cm or her elbow into her trunk).
+            if (h == off_hand()) {
+                const float w2 = combat_two_hand_ease();
+                if (w2 > 0.001f) {
+                    const Vec3 E1 = S + ax.from(Ec), h0 = normalized(E1 - S);
+                    const Vec3 low = normalized(Vec3{0, 1, 0} + out * 0.35f);
+                    const float ey1 = fore_eyes(E1), tr1 = length(E1 - nearest_on(B[kPelvis].o, B[kNeck].o, E1));
+                    for (const float share : {0.6f, 0.45f, 0.3f, 0.15f}) {
+                        const Vec3 mixed = lerp(h0, low, share * w2);
+                        Vec3 E2;
+                        if (length(mixed) < 1e-3f ||
+                            !joint_for(S, want.o, a1, a2, kArmStretch, normalized(mixed), E2))
+                            continue;
+                        const float ey = fore_eyes(E2), tr = length(E2 - nearest_on(B[kPelvis].o, B[kNeck].o, E2));
+                        if ((ey < keep_eyes && ey < ey1 - 0.002f * kU) || (tr < 0.13f * kU && tr < tr1 - 0.002f * kU))
+                            continue;
+                        Ec = ax.to(E2 - S);
+                        break;
+                    }
+                }
+            }
             st.wl_tier[h] = wl_tier, st.wl_deg[h] = wl_deg;
             hint = ax.from(Ec);
             vk_used = true;

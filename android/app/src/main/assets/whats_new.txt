@@ -1,3 +1,15 @@
+0.1.15:
+
+- Your other hand only takes hold where it is on the weapon. Within 12 cm of a weapon's two-hand grip it snaps onto
+  that grip; farther along, only onto a part it can close round (a barrel, a pump, a shaft). It no longer closes on the
+  air beside the gun.
+- Only Hold weapons anywhere is on. Updating clears every weapon's saved Two-hand grip spot once and sets that row back
+  to As saved (left on Adjust, it had saved the handgun's spot in the air). Its Adjust is now Adjust once: it sets the
+  spot where your hand takes hold and turns itself off, and a spot with no part of the weapon there takes the natural
+  grip.
+- Her other arm's elbow hangs lower on a two-handed hold, down and a little out as in a real two-handed grip, instead of
+  sticking out to the side.
+
 0.1.14:
 
 - Her free thumb bends as a thumb does: with your thumb on the stick or a button it folds in along her palm, and
