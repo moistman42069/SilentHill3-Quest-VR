@@ -283,8 +283,8 @@ void device_defaults() {
 // The defaults' version sh3vr.ini is written with (the launcher's Options.DEFAULTS_VERSION): 3 from 0.1.3, 4 from
 // 0.1.4 (Smoother frames on to start, now that the motion is drawn), 5 from 0.1.5 (Smoother frames off, Render
 // resolution 1.0x on every headset, the ghost hands and Heather's shadow off), 6 from 0.1.6 (every Performance option
-// put back to its default once: owner 121).
-constexpr int kDefaultsVersion = 6;
+// put back to its default once: owner 121), 7 from 0.1.13 (Hold weapons anywhere on once: the owner's new default).
+constexpr int kDefaultsVersion = 7;
 
 void load_options() {
     device_defaults();
@@ -411,6 +411,16 @@ void load_options() {
                "%d)%s%s%s", defaults, opt.refresh_hz, opt.resolution, opt.dynamic_resolution ? "on" : "off",
                opt.space_warp ? "on" : "off", opt.foveation, opt.boost ? "on" : "off", opt.sharpen,
                used ? "; changed: " : "; none had changed", changed, saved ? "" : "; the file could not be saved");
+    }
+    if (defaults < 7) {
+        // 0.1.13 (the owner: "make it so take hold where you want it is the new default for weapon grip with two hand
+        // ... just make that one default"): Hold weapons anywhere on once, whatever was saved (every file before 0.1.13
+        // saved 0.1.8's off). The player can turn it off again (the launcher's Config.newDefaults does the same).
+        const bool had = opt.grip_anywhere;
+        opt.grip_anywhere = Options{}.grip_anywhere;
+        const bool saved = save_options();
+        rt_log("VR: sh3vr.ini from before 0.1.13 (defaults %d): Hold weapons anywhere %s once (was %s)%s", defaults,
+               opt.grip_anywhere ? "on" : "off", had ? "on" : "off", saved ? "" : "; the file could not be saved");
     }
 }
 

@@ -8,7 +8,7 @@
 </div>
 <h1 align=center>Silent Hill 3 Quest VR</h1>
 
-<p align=center><b>v0.1.12</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) · unofficial fan port · testers wanted</p>
+<p align=center><b>v0.1.13</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) · unofficial fan port · testers wanted</p>
 
 Silent Hill 3 in VR on the Quest, standalone, running your own copy of the PC game. Built directly on
 [sh3-nx](https://github.com/cutarev/sh3-nx) by cutarev (the game's x86 code statically recompiled to C, then to ARM64;
@@ -23,7 +23,8 @@ Everyone is credited in [CREDITS.md](CREDITS.md) and [NOTICE](NOTICE).
 > folder or a .zip and checks it.
 
 **Download**: the APK is on the [Releases](https://github.com/moistman42069/SilentHill3-Quest-VR/releases/latest) page,
-with everything you need to install it ([0.1.12's release notes](docs/RELEASE-NOTES-0.1.12.md): her elbow swinging with
+with everything you need to install it ([0.1.13's release notes](docs/RELEASE-NOTES-0.1.13.md): Hold weapons anywhere on to
+start, taking each weapon's two-hand grip within 12 cm of it; [0.1.12's](docs/RELEASE-NOTES-0.1.12.md): her elbow swinging with
 her wrist and her arm never stretched, her thumb round every gun's grip, the second hand's fingers closed
 round what they hold, the two-handed guns held where Heather holds them in the game (the flamethrower from the hip), no
 more lock after a stomp, and her footsteps in both ears; [0.1.11's](docs/RELEASE-NOTES-0.1.11.md): the handgun in her
@@ -51,9 +52,9 @@ the world, both sticks to recentre; [0.1.4's](docs/RELEASE-NOTES-0.1.4.md): ever
 among them; [0.1.3's](docs/RELEASE-NOTES-0.1.3.md): no screen filters
 or fuzz by default, smooth turning, gentler melee, a softer shadow, no crash on quitting; [0.1.2's](docs/RELEASE-NOTES-0.1.2.md);
 [0.1.0's](docs/RELEASE-NOTES-0.1.0.md), the first release; [0.1.1's](docs/RELEASE-NOTES-0.1.1.md)). In short:
-install SH3QuestVR-0.1.12.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
+install SH3QuestVR-0.1.13.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
 headset, open SH3 Quest VR, CHOOSE THE GAME FOLDER, then PLAY IN VR. Already on an earlier version? The launcher
-offers 0.1.12 itself (Updates). Reports from a headset are very welcome
+offers 0.1.13 itself (Updates). Reports from a headset are very welcome
 (the launcher's "Save a report to Download" holds the game's own logs).
 
 ## Which copies of Silent Hill 3 work
@@ -109,8 +110,8 @@ More in [0.1.7's release notes](docs/RELEASE-NOTES-0.1.7.md#which-copies-of-sile
   leaving the barrel as drawn (0.1.11); her thumb round every gun's grip (0.1.12).
   **Two-hand grips** on the guns, the pipe, the katana, the maul and the beam saber, where Heather holds each in the
   game (the flamethrower from the hip, 0.1.12), the second hand's fingers closed round each, its spot yours to set per
-  weapon; **Hold weapons anywhere** (off to start) takes hold wherever your other hand
-  grips the weapon.
+  weapon; **Hold weapons anywhere** (on to start from 0.1.13) takes hold wherever your other hand
+  grips the weapon, and within 12 cm of its two-hand grip takes that grip.
 - **Physical melee** with everything: real swings hit where the weapon went (the game's own hit volumes, damage,
   knock-backs and sounds); **punches** at half the weakest weapon's hit; **guns as clubs**; **Swing strength needed**
   (Light, Normal, Hard; 0.1.8) so moving a weapon about never attacks.

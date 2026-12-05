@@ -131,8 +131,10 @@ struct Options {
     int grip_spot = 0;           // 0.1.7 (owner message 124): the two-hand grip spot: 0 as saved, 1 adjust (taking hold
                                  // sets it), 2 the weapon in the hand reset, 3 every weapon reset (then 0 again;
                                  // sh3vr_combat.cpp update_two_hand)
-    bool grip_anywhere = false;  // 0.1.8 (owner message 146: "the grip gun anywhere mode should be a seperate toggle"):
-                                 // the other hand takes the weapon wherever it takes hold, wrapped round the part there
+    bool grip_anywhere = true;   // 0.1.8 (owner message 146: "the grip gun anywhere mode should be a seperate toggle"):
+                                 // the other hand takes the weapon wherever it takes hold, wrapped round the part there;
+                                 // on by default from 0.1.13 (owner: "make it so take hold where you want it is the new
+                                 // default for weapon grip with two hand"; defaults 7, load_options)
     int swing_needed = 1;        // 0.1.8 (owner message 146: "make sure the melee isnt too senstiive off the bat"): how
                                  // hard a real swing must be: 0 light (0.1.7's), 1 normal, 2 hard
     bool physical_melee = true;

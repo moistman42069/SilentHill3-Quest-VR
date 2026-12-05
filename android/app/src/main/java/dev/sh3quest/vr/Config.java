@@ -96,8 +96,8 @@ final class Config extends Options {
         if (version < 3) {
             keys.addAll(Arrays.asList(DEFAULTS_0_1_3));
         }
-        keys.add("space_warp");  // older than 0.1.4's: 0.1.4's Smoother frames; older than 0.1.5's: 0.1.5's (off)
         if (version < 5) {
+            keys.add("space_warp");  // older than 0.1.4's: 0.1.4's Smoother frames; older than 0.1.5's: 0.1.5's (off)
             keys.add("ghost_hands");  // owner 98: off once
             keys.add("her_shadow");   // owner 100: Heather's shadow (her IK body's) off once
         }
@@ -131,6 +131,11 @@ final class Config extends Options {
                     // sh3.ini stays as it was; the Options tab shows it
                 }
             }
+        }
+        if (version < 7) {
+            // 0.1.13 (the owner: "make it so take hold where you want it is the new default for weapon grip with two
+            // hand"): Hold weapons anywhere on once, whatever was saved (sh3vr.cpp load_options the same).
+            vr.put("grip_anywhere", "1");
         }
         try {
             writeVr();

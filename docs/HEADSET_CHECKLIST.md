@@ -111,6 +111,9 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
 - [ ] 0.1.8 Hold weapons anywhere (Hands and weapons, off to start): on, grip a gun's barrel or slide or a pipe's
       shaft with the other hand: it takes hold there, wrapped round that part; off, it takes each weapon's two-hand
       grip. A Two-hand grip spot moved 2 cm or more off the natural grip wraps the part there too.
+- [ ] 0.1.13 Hold weapons anywhere on to start (also once after updating from 0.1.12 or earlier): your other hand within
+      12 cm of a weapon's two-hand grip takes that grip, as with it off; farther along the barrel or the shaft it takes
+      hold there, never on a part by her main hand; with it off, only the two-hand grip, as before.
 - [ ] 0.1.8 Swing strength needed (Hands and weapons, Normal to start): moving a melee weapon or a gun about, or
       walking with it, never attacks; a firm swing does. Light attacks as 0.1.7 did; Hard asks a full swing.
 - [ ] 0.1.8 updating from 0.1.7 with a weapon moved and a two-hand grip spot set: sh3.log "sh3quest_weapons.ini was

@@ -51,7 +51,8 @@ class Options {
     /** 4 from 0.1.4 (Smoother frames on); 5 from 0.1.5 (Smoother frames off, Render resolution 1.0x, ghost hands and
      *  Heather's shadow off):
      *  Config.newDefaults puts each version's changes in once, as sh3vr.cpp load_options does. */
-    static final int DEFAULTS_VERSION = 6;  // 6 from 0.1.6: every Performance option at its default once (owner 121)
+    static final int DEFAULTS_VERSION = 7;  // 6 from 0.1.6: every Performance option at its default once (owner 121);
+                                           // 7 from 0.1.13: Hold weapons anywhere on once (the owner's new default)
     /** 0.1.5 (the owner's 0.1.4 report: "keep appsw off by default going forward"): Smoother frames (AppSW) off to start
      *  (sh3vr_internal.h space_warp the same); 0.1.4 had it on at 120 Hz, which the game could not feed. */
     static final boolean SPACE_WARP_ON = false;
@@ -230,10 +231,10 @@ class Options {
         sw("two_hand", "Two-hand grips", HANDS, true,
             "The other hand on a long weapon's foregrip steadies and aims it."),
         // 0.1.8 (owner message 146)
-        sw("grip_anywhere", "Hold weapons anywhere", HANDS, false,
-            "On: your other hand takes hold of the weapon wherever you grip it (the barrel, the slide, the shaft), "
-            + "wrapped round that part. Off: it takes each weapon's two-hand grip (the support grip, the pump, the "
-            + "handle), set in the VR menu's Two-hand grip spot."),
+        sw("grip_anywhere", "Hold weapons anywhere", HANDS, true,
+            "On: your other hand takes hold of the weapon wherever you grip it (the barrel, the shaft), wrapped round "
+            + "that part, and within 12 cm of the weapon's two-hand grip takes that grip. Off: it always takes the "
+            + "two-hand grip (the support grip, the pump, the handle), set in the VR menu's Two-hand grip spot."),
         sw("physical_melee", "Physical melee", HANDS, true, "Swing the weapon to hit, where it really goes."),
         choice("swing_needed", "Swing strength needed", HANDS, new String[] {"Light", "Normal", "Hard"}, 1,
             "How hard a real swing must be to hit. Normal: a firm swing; moving the weapon or your arm about never "

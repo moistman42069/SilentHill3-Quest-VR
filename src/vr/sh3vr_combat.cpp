@@ -2421,21 +2421,53 @@ void update_two_hand() {
         // 0.1.8 (owner message 146): Hold weapons anywhere. Within 6 cm of the natural grip (its fitted place): that grip;
         // else the part of the weapon nearest the hand, within 5 cm of its surface, wrapped where the hand is
         // (surface_hold_at, done in place_weapon this frame with the hand's own turn as it took hold).
+        // 0.1.13 (the owner: "make it so take hold where you want it is the new default ... try to make it more natural
+        // and accurate for each gun ... regress nothing"; on by default now): within 12 cm of the two-hand grip, as with
+        // it off, that grip (build 419's vr1764: 9 cm ahead or 8 cm behind it, the handgun, submachine gun, stun gun,
+        // katana and beam saber took nothing, and the flamethrower's hand lay open by its grip or on her main hand); a
+        // part next to her main hand's grip (within 8 cm of it) is never taken, so her hand is not laid on her own.
         const WeaponFrame& f = wf_one_hand;
         const Vec3 nat = frame_point(f, second_natural(f) + second_offset(f));
         Vec3 on_line;
         float surface = 0;
         const Vec3 spot = model_of(f, body_shown[oh].position);
-        const int part = part_near(f, spot, on_line, surface);
+        int part = part_near(f, spot, on_line, surface);
+        if (part >= 0 && length(on_line - f.palm) * f.scale < 0.08f) part = -1;
+        // Session 62 (build 420's vr1767: the flamethrower's hand 14 cm behind its grip laid flat under its box of a
+        // body, its fingers straight): only a part a fist closes round, 3.5 cm round at most (a barrel, a pump, a shaft)
+        if (part >= 0) {
+            Cap caps[kCapMax];
+            shape_caps(f, caps);
+            if (caps[part].r * f.scale > 0.035f) part = -1;
+        }
         anywhere_hold.on = false;
-        if (length(body_shown[oh].position - nat) < 0.06f) away = length(body_shown[oh].position - nat), limit = 0.12f;
-        else if (part >= 0 && surface * f.scale < 0.05f) {
+        const float px = oh == kLeft ? 1.0f : -1.0f;
+        const Vec3 ask_rod = model_dir(f, rotate(o.grip.orientation, Vec3{0, 0, -1}));
+        const Vec3 ask_palm = model_dir(f, rotate(o.grip.orientation, Vec3{px, 0, 0}));
+        // Session 62 (vr1767: the submachine gun's hand 16 cm ahead of its grip took hold "where it is", her hand closed
+        // on the air before the muzzle): a hold is taken only where her hand can be laid on the part (surface_hold_at
+        // tried here first; again only once the hand moves a centimetre or half a second has passed)
+        bool fits = false;
+        const float nat_m = length(body_shown[oh].position - nat);
+        if (nat_m >= 0.12f && part >= 0 && surface * f.scale < 0.05f) {
+            static Vec3 tried_spot{};
+            static int tried_profile = -1, tried_frame = -1000;
+            static bool tried_fits = false;
+            if (tried_profile != f.profile || length(spot - tried_spot) * f.scale > 0.01f || rt_frame - tried_frame > 36 ||
+                rt_frame < tried_frame) {
+                SurfaceHold s;
+                tried_fits = surface_hold_at(f, oh, spot, ask_rod, ask_palm, 0.07f / f.scale, s);
+                tried_spot = spot, tried_profile = f.profile, tried_frame = rt_frame;
+            }
+            fits = tried_fits;
+        }
+        if (nat_m < 0.12f) away = nat_m, limit = 0.12f;
+        else if (fits) {
             away = 0, limit = 1.0f;
-            const float px = oh == kLeft ? 1.0f : -1.0f;
             anywhere_ask.on = true;
             anywhere_ask.spot = spot;
-            anywhere_ask.rod = model_dir(f, rotate(o.grip.orientation, Vec3{0, 0, -1}));
-            anywhere_ask.palm = model_dir(f, rotate(o.grip.orientation, Vec3{px, 0, 0}));
+            anywhere_ask.rod = ask_rod;
+            anywhere_ask.palm = ask_palm;
         } else away = 1.0f, limit = 0.0f;
     } else if (wf_one_hand.placed) {
         const Vec3 spot = second_spot(wf_one_hand);

@@ -1,3 +1,14 @@
+0.1.13:
+
+- Hold weapons anywhere is on to start (and turned on once as you update): your other hand takes hold of a weapon
+  where you grip it, along its barrel, pump or shaft, wrapped round that part. Within 12 cm of the weapon's two-hand
+  grip it takes that grip, as it always did, and it never takes a part by her main hand, a part too thick for her
+  fist, or a place her hand cannot be laid on (with it on, 0.1.12 could close her hand on the air before a gun's
+  muzzle, or lay it flat under the flamethrower). Turn it off (Options or the VR menu, Hands and weapons) for the
+  two-hand grip alone.
+- Her arm checks: an arm all but straight (past her reach, its elbow free to move a centimetre at most) is counted
+  apart where its forearm passes near your eyes, as no elbow can keep it off them; 0.1.12 counted it a fault.
+
 0.1.12:
 
 - Ladders climb in first person: a player on 0.1.11 used the ladder by the coat hook and Heather hung on it for good.

@@ -3464,7 +3464,7 @@ void ik_checks(const Bone* P) {
                     // from her shoulder to her hand (every 10 degrees, her arm's own lengths): where none keeps it 16 cm
                     // off and hers is within a centimetre of that farthest, the pose is counted apart, as one her arm
                     // cannot take; otherwise it fails, as before.
-                    float best_cm = 0.0f;
+                    float best_cm = 0.0f, circle_cm = 0.0f;
                     {
                         const float a1 = length(Ew - S), a2 = length(Hw - Ew);
                         const Vec3 to = Hw - S;
@@ -3472,6 +3472,7 @@ void ik_checks(const Bone* P) {
                         const Vec3 dir = normalized(to);
                         const float al = (a1 * a1 - a2 * a2 + d * d) / (2.0f * d);
                         const float rr = std::sqrt(std::max(0.0f, a1 * a1 - al * al));
+                        circle_cm = rr / kU * 100.0f;
                         Vec3 e1 = std::fabs(dir.y) < 0.9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
                         e1 = normalized(e1 - dir * dot(e1, dir));
                         const Vec3 e2 = cross(dir, e1), Hd = S + dir * d;
@@ -3482,15 +3483,22 @@ void ik_checks(const Bone* P) {
                                                length(nearest_on(E, E + (Hd - E) * 0.85f, eye_w) - eye_w) / kU * 100.0f);
                         }
                     }
-                    const bool forced = best_cm < 16.0f && fore_cm >= best_cm - 1.0f;
+                    // Session 62 (build 417's let-go run, vr1747 frames 7331-7337: her left arm straight past her reach
+                    // as the hand went to the shotgun's pump, its forearm 15.9 cm from the eyes, the best place round its
+                    // elbow's circle 16.2, the circle 1 cm round): an arm all but straight, its elbow's circle under
+                    // 2 cm round, has no elbow to move off the eyes either; within a centimetre of its best, it too is
+                    // counted apart.
+                    const bool straight = circle_cm < 2.0f;
+                    const bool forced = (best_cm < 16.0f || straight) && fore_cm >= best_cm - 1.0f;
                     if (forced) c.eyes_forced++;
                     else c.eyes_in++;
                     if (c.told[5]++ < 10)
                         rt_log("VR check: frame %d: her %s forearm %.1f cm from the eyes (her hand %.0f cm from them; "
                                "her elbow %.0f cm; the pick's elbow %.0f cm, its forearm %.0f; at the best place round its "
-                               "circle %.1f cm%s)", rt_frame, h ? "right" : "left", fore_cm, hand_cm,
-                               length(Ew - eye_w) / kU * 100.0f, st.pick_eye_cm[h], st.pick_fore_cm[h], best_cm,
-                               forced ? ": no elbow keeps it off them, counted apart" : "");
+                               "circle %.1f cm, the circle %.1f cm round%s)", rt_frame, h ? "right" : "left", fore_cm,
+                               hand_cm, length(Ew - eye_w) / kU * 100.0f, st.pick_eye_cm[h], st.pick_fore_cm[h], best_cm,
+                               circle_cm, !forced ? "" : best_cm < 16.0f ? ": no elbow keeps it off them, counted apart"
+                                                                        : ": her arm all but straight, counted apart");
                 }
             }
             const float up_cm = (S.y - Ew.y) / kU * 100.0f;  // (y down)
