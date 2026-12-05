@@ -787,6 +787,13 @@ float reload_pump_back() {
     return std::clamp(st.action_pulled, 0.0f, g->travel);
 }
 
+// Session 52: the gun in hand is worked by a pump (the shotgun): its second grip is the pump itself, which her other
+// hand may ride along (sh3vr_combat.cpp place_weapon: the hand slid back on it when the grip is past her reach).
+bool reload_second_is_pump() {
+    const GunProfile* g = profile();
+    return g && g->action == kPump;
+}
+
 bool reload_magazine_out(int item) {
     const GunProfile* g = profile();
     if (!g || g->item != item || g->part == kShell || !hands_ready()) return false;

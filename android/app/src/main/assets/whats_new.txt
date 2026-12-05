@@ -1,3 +1,80 @@
+0.1.12:
+
+- Ladders climb in first person: a player on 0.1.11 used the ladder by the coat hook and Heather hung on it for good.
+  On a ladder the game climbs only while the left stick is pushed, and in first person it got no stick during any of
+  its own moves. On a ladder the stick now goes to the game, as on the PC: forward climbs up, back climbs down. A hint
+  says so the first time. Her other moves (a pick-up, the reload) are as before.
+- Smoother frames (AppSW) without warping by walls: everything within a metre of your eyes was kept still in the
+  headset's in-between frames, walls, crates and door frames too, so walking or turning by them warped the picture.
+  Now only Heather's own body, the weapon in her hand and what you hold are kept still.
+- 2D cutscenes: a new switch (Options, View, and the VR menu) plays every cutscene flat on a big screen before you,
+  whatever Cutscenes says. In a cutscene, click the right stick to switch it on or off there and then. Off to start.
+- A new arm for Heather: VRArmIK's (MIT), with her wrist and forearm kept within a real arm's range (the wrist 80
+  degrees toward the palm, 70 back, 20 toward the thumb, 30 toward the little finger; the forearm's turn 80 each
+  way). Where VRArmIK's elbow would bend her wrist further, her elbow goes round to where it strains least, over a
+  few frames, never into your eyes or her body and never up over her shoulder past her hand. With the handgun
+  tipped down 40 degrees her wrist bends 29 degrees, 65% of its range (0.1.11: 43, past it), held close 28 (34, past
+  it), and rolled left 90 a third of its range (0.1.11: 93%). Tipped well up (45 degrees and more) no elbow keeps her
+  wrist within its range, and it bends as little as her arm allows, up to 10 degrees more than 0.1.11's.
+- No more stretched arms: her arm keeps its own length (it grew up to 12% longer to reach a far controller). Her
+  collar turns forward and up toward a far or raised hand, up to 33 degrees (VRArmIK's own shoulder); past that her
+  hand stays at the end of her arm, the gun with it.
+- Her arms never flip: when your hand turned past her forearm's range, or a hit turned her body under a still hand,
+  her forearm could turn over in one frame and her upper arm roll round at once. Each now turns over a few frames,
+  no bone of her forearm more than 20 degrees a frame, and with your hand held still her elbow stays put, even while
+  a monster's hit throws her body about. A controller found again after losing tracking sets her arm in its new
+  place at once.
+- Her hand where the game's own hand holds each gun: placed by her index knuckle at the game's own hand's knuckles,
+  her fingers round the front of the grip and her index on the trigger (it used to close on the air in front of the
+  grip). Her model's rigid palm lies a few millimetres inside the grip there, hidden, with her knuckles, fingers and
+  thumb clear.
+- Her hand on each weapon points more as yours does: the stun gun's and melee weapons' main hands are turned on
+  their grips toward the aim as far as her whole hand stays out of the weapon, further still left-handed, so her
+  wrist bends less toward the little finger. In the rig's pictures it was past its range in 74 of 154 right-handed
+  and 75 left-handed; now, of 164, in 9 right-handed (8 on the shotgun, 1 on the submachine gun just past) and 21
+  left-handed (6 on the shotgun, 14 on the katana and 1 on the submachine gun just past).
+  Your free hand, holding nothing, points as yours does too, no longer bent back at the wrist.
+- Her thumb round the grip: a chain of joints like a real thumb's, laid by one search as her hand takes the weapon
+  (split over frames, so no frame is dropped), resting on the grip or on her fingers, never in either, and staying
+  there through the whole trigger pull, on every weapon. On 0.1.11 it lay along the frame.
+- The second hand's fingers close: under the handgun her other hand's ring and little fingers stood 1.6 cm off,
+  straight. Each finger now closes as a hand closes round what it holds, resting on the weapon or her other hand
+  joint by joint.
+- A weapon's first draw: her fingers and thumb close on the weapon's own shape from its first frame in her hand. On
+  0.1.11 she held a rough stand-in fatter than the weapon for its first third of a second each game, her hand 1 to
+  15 mm in the weapon. Each shape is kept in the game's folder (sh3quest_shapes.bin, sh3quest_grips.bin), ready in
+  every later game; on a weapon's very first draw ever, the weapon shows once it is built (a tenth to two fifths of a
+  second).
+- The second hand takes hold cleanly: it goes straight onto the grip and closes there, never easing through the
+  weapon (on 0.1.11 its knuckles and thumb were up to 22 mm in as it took hold), and takes a weapon's grip once that
+  weapon has been in her main hand 8 frames. As her hand takes a gun, her trigger finger goes onto the trigger at once.
+- The second hand turns on its grip: round the handle and slanted across the palm, within what each grip allows, to
+  where its wrist strains least, as far as every finger still closes round the grip, and it never turns to and fro
+  while your hands stay put. Raised to your eyes its wrist bends 31 degrees on the shotgun (0.1.11: 80), 38 on the
+  submachine gun (53), 49 on the beam saber (111) and 60 on the handgun (103).
+- The two-handed guns held as Heather holds them in the game: the flamethrower from the hip, her other hand just
+  ahead of the tank (0.1.11 had it at the nozzle's end); the shotgun's pump hand on the pump's rear half, nearly 4 cm
+  back. Right- and left-handed.
+- Both hands on a two-handed gun past her reach: her collar turns toward the second grip, on the shotgun her hand
+  slides back along the pump (about 4.5 cm, never off it), and only what is still lacking moves the gun back toward
+  her, never bringing your main hand nearer her eyes than at your controller (it goes round them instead). On the
+  shotgun her main wrist bends 52 degrees right-handed and 57 left-handed in the rig's poses (0.1.11: 70 to 91).
+- No snap as your hands come together: the gun's turn toward the second hand now eases out between 8 and 6 cm apart,
+  where it stopped at once at 8.
+- No lock after a stomp: after stomping a downed monster with the stick held, Heather could stay in the stomp for
+  good: doors and the action button dead, monsters ignoring her, gliding wherever you aimed. VR now walks and turns
+  her only in the states the game itself walks her in and clears its walk as soon as she starts anything else; an
+  action of hers lasting 6 seconds with VR's walk still in it is cleared and logged. A quick gun raise now speeds only
+  the raise and the shot.
+- Footsteps in both ears: with Spatial sound on, her footsteps could be heard in the left ear only. A sound's left
+  and right now come from its whole direction from your head: a step at her feet is in both ears alike, and a sound
+  out to one side still comes from that side.
+- Her arms are checked by the game itself as they are drawn (each bone's length, no sudden turn, a still hand staying
+  put), and the log says where a pose is past what her arm can take.
+- Grip debug lines (Options, Hands and weapons, and the VR menu; off to start, for testing): draws over the picture
+  where each hand is aimed on the weapon, her arm's bones, the circle her elbow moves on and her wrist's bend (green
+  easy, yellow far, red past its range).
+
 0.1.11:
 
 - The handgun in her whole hand: seen from behind as you aim, her palm lay on the grip's right panel with the back of
@@ -18,8 +95,9 @@
   real hand (on 0.1.10, 20 to 40 degrees off it), each fitted again to her hand as drawn, none of it in the weapon;
   the pipe's and maul's second hands were fitted again with them. The shotgun's and submachine gun's holds stay as
   they were.
-- The flamethrower is held like a pistol by its grip behind the tank, the thumb up the back of the frame. On 0.1.10
-  her hand was turned over on it and the gun's body went into her forearm. Left-handed too.
+- The flamethrower's grip taken behind the tank, the thumb up the back of the frame. On 0.1.10 her hand was turned
+  over on it and the gun's body went into her forearm. Left-handed too. (This said "held like a pistol", which was
+  wrong: Heather holds it from the hip in both hands. 0.1.12 puts her other hand where the game does.)
 - Left-handed beam saber in both hands: the hilt no longer runs into her right forearm; that hand holds the hilt
   below the other.
 - Dynamic resolution helps where the headset's graphics are the limit. A player's log at 120 Hz showed each smaller

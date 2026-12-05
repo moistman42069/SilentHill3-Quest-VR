@@ -1,0 +1,21 @@
+# SH3 Quest VR, the PC rig (session 45, owner 211: a player, "sound needs to be fixed, so the footsteps play in the both
+# channels. not only left one"). With Spatial sound on the eyes are the listener, and her own footsteps sound at her
+# feet, under the eyes; the rig's eyes sit right over her feet (a step 0 cm to the side: no pan either way), a
+# headset's never quite do. The head 6 cm to her right, then 6 cm to her left, each time walking forward with the stick:
+# the log's "testing: ... a 3D sound at ... from the eyes" lines (sounds within 2 m: her steps) must read "panned" near
+# 0 (both ears) where "the floor's way alone" (the game's own, before 0.1.12) reads toward one side.
+# Run with QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60
+# SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return"
+7318 shot s07318-start
+7330 head_x 0.06
+7360 left_y 1
+7400 shot s07400-head-right-walking
+7480 left_y 0
+7500 head_x -0.06
+7530 left_y 1
+7570 shot s07570-head-left-walking
+7650 left_y 0
+7670 head_x 0
+7690 left_y 1
+7760 left_y 0
+7780 quit 0

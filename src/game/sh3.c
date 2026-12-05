@@ -134,10 +134,19 @@ void sub_0043A0F0(void) {
     }
     const uint32_t obj = MEM32(0x742A50);  /* the model 0x43A0F0 tested (0x44ACD0's, [0x7F7894]) */
     if (!obj) return;
+    int hidden_by_list = 0;
     const int32_t listed = (int32_t)MEM32(0x742A64);
-    for (int32_t i = 0; i < listed && i < 1024; i++)
+    for (int32_t i = 0; i < listed && i < 1024 && !hidden_by_list; i++)
         if (MEM16(0x742A68u + 4u * (uint32_t)i) == MEM16(obj + 0x80) && MEM16(0x742A6Au + 4u * (uint32_t)i) == MEM16(obj + 0x82))
-            return;
+            hidden_by_list = 1;
+    /* 0.1.12 (read for a player's 0.1.11 report from the flashlight's storeroom, "objects vanish as you get closer to
+     * them"): the list is filled only while one of the game's in-engine scenes (a demo, 0x898308 == 2) plays. 0x439A90
+     * clears it each frame; 0x439A00 / 0x439A30 add a model only when their second argument is 0, and are called only
+     * from 0x420C10 (from 0x685B35: with no scene, 0x100 shown) and the scenes' own steps 0x421BD0, 0x422580, 0x422BA0
+     * and 0x423610, which 0x4259D0 (from 0x685F9D) picks by the scene at [0x72C8B4] (0x466FD0: [0x898324] while a demo
+     * runs, else 0; case 0 lists nothing) and which hide models by the scene's time ([0x898334], 0x466FC0). So in play
+     * nothing is listed, and a model near the head is never hidden this way. */
+    if (hidden_by_list) return;
     const float r = MEMF(0x742A30), far_d = MEMF(0x743BD0);  /* its bounding radius (0x439810); the far distance */
     const float px = MEMF(0x7F7884), py = MEMF(0x7F7888), pz = MEMF(0x7F788C);  /* its place (0x44AD20's) */
     /* the head's place and gaze from its view (D3D row vectors, world = (view - t) M^-1; M a rotation, maybe scaled) */
@@ -209,6 +218,7 @@ static int main_level = -1, event_mode = -1;
 static void pickup_watch(void);
 static int her_gesture(void);
 static int her_reacting(void);
+static int her_busy(void);
 static int event_trigger(int ev);
 int sh3_event_is_door(int ev);
 /* 0.1.8 (owner 152): 1 while the dispatch runs: as it returns it calls 0x599EA0, which draws the item an event gives
@@ -1450,16 +1460,38 @@ static int steer_at_attacker(uint32_t p, float *heading) {
     sh3_rig_attacker_at[3] = 0.0f;
     /* 0.1.7 (vr308-310: a second monster at the hall's far door drew her away from the door A was tried at): a value
      * over 1 is the last game frame she goes for an attacker */
+    /* testing (session 45, vr749: the hall's dog knocked her down before the route's last point, so once it was down
+     * the route took her on to that point, 1.07 m from it, and the stomp test's A presses found nothing):
+     * SH3_STAY_BY_DOWNED=1: once a kept attacker is down (its health 0 or less, within 8 m) she stands where she is for
+     * the rest of the run, by it, as a player stomping it does */
+    static int stay = -2, staying;
+    if (stay == -2) stay = getenv("SH3_STAY_BY_DOWNED") ? atoi(getenv("SH3_STAY_BY_DOWNED")) : 0;
+    if (on && staying) return -1;
     if (!on || !a || a == p || (on > 1 && rt_frame > on)) return 0;
     const float ax = MEMF(a), az = MEMF(a + 8), hp = MEMF(a + 0x180), x = MEMF(p), z = MEMF(p + 8);
     const float yaw = MEMF(p + 0x14), dx = ax - x, dz = az - z, d = sqrtf(dx * dx + dz * dz);
     if (!isfinite(d) || !(hp > 0.0f) || d > 8.0f * 490.0f) {
         /* always logged (vr233: the dog's death at frame 9817 fell inside the 60 frames and went unlogged) */
         logged_at = rt_frame;
-        rt_log("steer test: frame %d: the attacker %08X let go (health %.1f, %.1f m away)", rt_frame, a, hp,
-               d / 490.0f);
+        staying = stay > 0 && isfinite(d) && !(hp > 0.0f) && d <= 8.0f * 490.0f;
+        rt_log("steer test: frame %d: the attacker %08X let go (health %.1f, %.1f m away)%s", rt_frame, a, hp,
+               d / 490.0f, staying ? ": down, she stands by it (SH3_STAY_BY_DOWNED)" : "");
         rig_attacker = 0;
-        return 0;
+        return staying ? -1 : 0;
+    }
+    {
+        /* testing (session 44, owner 208: a stomp asks for a monster that is down; the knife sweeps' 30 a sweep would
+         * take 25 of them for the hall's dog, its holds between, vr721): SH3_ATTACKER_HP=N sets a kept attacker's
+         * health to N once, where it is more */
+        static int set_hp = -2;
+        static uint32_t hp_done;
+        if (set_hp == -2) set_hp = getenv("SH3_ATTACKER_HP") ? atoi(getenv("SH3_ATTACKER_HP")) : -1;
+        if (set_hp > 0 && hp_done != a && hp > (float)set_hp) {
+            hp_done = a;
+            MEMF(a + 0x180) = (float)set_hp;
+            rt_log("steer test: frame %d: the attacker %08X's health %.1f set to %d (SH3_ATTACKER_HP)", rt_frame, a,
+                   hp, set_hp);
+        }
     }
     sh3_rig_attacker_at[0] = ax, sh3_rig_attacker_at[1] = MEMF(a + 4), sh3_rig_attacker_at[2] = az;
     sh3_rig_attacker_at[3] = 1.0f;
@@ -1601,6 +1633,46 @@ static int her_gesture(void) {
     if (off) return 0;
     return MEM32(0x712C18Cu) == 0x28u || MEM32(0x712C190u) == 0x28u ? 1 : 0;
 }
+/* Session 44 (owner 208, a player on 0.1.9: "When I fired my pistol multiple times rapid fire, suddenly I began to glide
+ * forward in any direction I aimed in, could not open or interact with any doors, and none of the enemies appeared to
+ * notice me"; owner 209/210, their reports on 0.1.9 and 0.1.11: rapid fire downing a monster, then A by it with the
+ * stick held and Sprint on (the stomp: her action 45, A with the trigger released by a monster that is down; on 0.1.11
+ * it never landed), and from then on no shot (each pull's quick raise ran its whole second), no action button and no
+ * door, until the game was left from its menu or a save loaded): VR's walk wrote her walk factor +0x11C, velocity and
+ * facing in every state but a hit reaction, a gesture or an event's hold, and while that factor is not 0 the movement
+ * step re-times her animation from her walk's speed (0x474580; her body's too when the action and the movement are one
+ * state, as in the stomp): the stomp's animation never reached its end (vr347's grab for owner 140, and their knife stabs
+ * spammed, the same), she stayed in it and the stick glided her along unanimated. The game walks her itself in her
+ * stand (movement 0), ready (7) and its whole stick-driven walk family 0x0A-0x18: the steps the movement table 0x6D8ED4
+ * gives them pair forward and back (0x0A/0x0B walk 0x4D8B60, 0x0F/0x10 0x4D8E60 (sprint 0x0F: vr721), 0x12/0x13 walk
+ * with the weapon ready 0x4D90D0, 0x17/0x18 0x4D93C0, each with +1/-1), 0x0C-0x0E (the run 0x0E) share one step
+ * (0x4EB150), and the game's walk selectors 0x4D7720-0x4D7BD0 pick 0x0A-0x17 from her walk's requests (session 45: the
+ * review's finding, the first list of session 44 left the back walks, the turns and the strafes out), and her long
+ * idle stance 41 (0x29: vr345, the stick at rest, she stood 10 s in 0, went to 1 for 46 frames (animation 066), then
+ * to 41 (067) and stayed in it until the stick walked her, 6 s later: the game takes her out of it at the stick, as
+ * from her stand). In any other (a shot standing 37, an attack 9, a stab's recovery 8, the stomp 45, 4 and 5 (step
+ * 0x4D8810, seen as an event ends), the idle's short lead-in 1 and the like) it stands her for it, as on the PC, where
+ * the stick does not move her then. There VR now does not walk her, and her walk's velocity and factor are cleared as
+ * it starts when VR was walking her (hit reactions and gestures keep their own handling, above). Her body still turns
+ * with the head there (session 45: two hands keep her shoulders under them, sh3vr.cpp; 0.1.11 the same), but not in
+ * the stomp, where the game keeps her facing (her_stomp). SH3_NO_BUSY_HOLD=1 (testing): as 0.1.11 (the rig's
+ * comparison). */
+static int her_walk_state(uint32_t m) {
+    return m == 0u || m == 7u || (m >= 0x0Au && m <= 0x18u) || m == 0x29u;
+}
+/* Session 45 (the review): the walk factor VR last wrote to her +0x11C, 0 once anything else changed it (the game's
+ * own walk in third person, a reaction's start): only a factor VR left in is VR's to clear */
+static float vr_factor_set;
+static int busy_hold_off(void) {
+    static int off = -1;
+    if (off < 0) off = getenv("SH3_NO_BUSY_HOLD") ? 1 : 0;
+    return off;
+}
+static int her_busy(void) {
+    if (busy_hold_off() || her_reacting() || her_gesture()) return 0;
+    return !her_walk_state(MEM32(0x712C190u)) || MEM32(0x712C18Cu) == 45u ? 1 : 0;
+}
+static int her_stomp(void) { return !busy_hold_off() && MEM32(0x712C18Cu) == 45u ? 1 : 0; }
 /* 0.1.8 (owner 152; the 0.1.7 player's video: "The lock is broken. I can't open the door." stayed up for 25 s while
  * she walked about the hall, and "she keeps walking after interacting ... if you are moving at all when you
  * interact"): an event of the game's running (event_state not 0: an examine's message up, a door, a pick-up, a scene
@@ -1646,6 +1718,18 @@ static void pickup_watch(void) {
 void sub_004D83B0(void) {
     Sh3VrMove mv;
     uint32_t p = sh3vr_active() ? vr_player() : 0;
+    /* Session 45 (the review): a new start (no player for a while: a load, a save loaded, the game left from its menu;
+     * another player struct; or no movement step for over 30 frames) starts the busy state's history and its watchdog
+     * again, so neither carries a stale state or time over */
+    static uint32_t seen_p;
+    static int seen_frame = -1000, seen_none = 1;
+    int fresh = 0;
+    if (!p) seen_none = 1;
+    else {
+        fresh = seen_none || p != seen_p || rt_frame - seen_frame > 30;
+        seen_none = 0, seen_p = p, seen_frame = rt_frame;
+        if (MEMF(p + 0x11C) != vr_factor_set) vr_factor_set = 0.0f;  /* not VR's any more */
+    }
     if (p) {
         sh3vr_move(&mv);
         const int reacting = her_reacting();
@@ -1668,6 +1752,7 @@ void sub_004D83B0(void) {
                 MEMF(p + 0xF0) = 0.0f;
                 MEMF(p + 0xF8) = 0.0f;
                 MEMF(p + 0x11C) = 0.0f;
+                vr_factor_set = 0.0f;
                 vr_walked = 0;
             }
             if (!gesture && was_gesture && told_gesture < 40) {
@@ -1683,6 +1768,73 @@ void sub_004D83B0(void) {
             was_gesture = gesture;
             was_event = held;
         }
+        /* Session 44 (owner 208): a state of hers the game stands her for (her_busy: the stomp, an attack, a shot
+         * standing): no walk, no turn; its start clears her walk once when VR was walking her or left its walk factor
+         * in (session 45, the review: only VR's walk; in third person the game's own walk is the game's, untouched) */
+        {
+            static int was_busy, told_busy, told_over;
+            if (fresh) was_busy = 0, told_over = 0;
+            const int busy = her_busy();
+            if (busy) {
+                /* session 45: her body still faces the head (the stick held: as the walk's facing), not in the stomp;
+                 * the stick at rest, sh3_vr_frame turns her */
+                if (mv.steer && mv.face && !her_stomp()) set_heather_yaw(p, mv.face_yaw);
+                mv.steer = 0, mv.face = 0;
+            }
+            if (busy && !was_busy) {
+                const int owned = vr_walked || vr_factor_set != 0.0f;
+                if (owned && told_busy++ < 60)
+                    rt_log("VR: frame %d: her action %u, movement %u: the game stands her for it, VR's walk and turn "
+                           "wait, her walk's velocity %.2f %.2f and factor %.2f cleared", rt_frame, MEM32(0x712C18Cu),
+                           MEM32(0x712C190u), MEMF(p + 0xF0), MEMF(p + 0xF8), MEMF(p + 0x11C));
+                if (owned) {
+                    told_over = 1;
+                    MEMF(p + 0xF0) = 0.0f;
+                    MEMF(p + 0xF8) = 0.0f;
+                    MEMF(p + 0x11C) = 0.0f;
+                    vr_factor_set = 0.0f;
+                    vr_walked = 0;
+                }
+            }
+            if (!busy && was_busy && told_over && told_busy <= 60) {
+                told_over = 0;
+                rt_log("VR: frame %d: her action %u, movement %u: VR's walk and turn go on", rt_frame,
+                       MEM32(0x712C18Cu), MEM32(0x712C190u));
+            }
+            was_busy = busy;
+        }
+        /* Session 44 (owner 208): an action of hers that the game stands her for (her_busy's states) unchanged for
+         * 6 s of play is logged with her state, once; with a walk factor VR left in it (+0x11C not 0, still the
+         * value VR wrote: the movement step re-times her animation from her walk, so it may never reach its end) the
+         * factor is cleared, so the animation plays to its end at its own pace. A factor of the game's own is only
+         * logged (session 45, the review). A shot held (the submachine gun's) can last that long: only the line then.
+         * Reactions (a monster's hold) and gestures have their own handling. */
+        {
+            static uint32_t w_action = 0xFFFFFFFFu, w_move;
+            static float w_secs;
+            static int w_done, w_told;
+            if (fresh) w_action = 0xFFFFFFFFu, w_secs = 0.0f, w_done = 0;
+            const uint32_t a = MEM32(0x712C18Cu), m = MEM32(0x712C190u);
+            const int stands = !her_reacting() && !her_gesture() && (!her_walk_state(m) || a == 45u);
+            float secs = MEMF(0x070E67AC);
+            if (!isfinite(secs) || secs < 0.001f || secs > 0.1f) secs = 1.0f / 72.0f;
+            if (a != w_action || m != w_move || !stands) w_action = a, w_move = m, w_secs = 0.0f, w_done = 0;
+            else if (sh3vr_in_play()) w_secs += secs;
+            if (!w_done && w_secs >= 6.0f) {
+                w_done = 1;
+                const float f = MEMF(p + 0x11C);
+                const int clear = f != 0.0f && f == vr_factor_set && !busy_hold_off();
+                if (w_told++ < 20)
+                    rt_log("VR: frame %d: her action %u (movement %u) has lasted %.0f s of play: her walk factor %.2f%s, "
+                           "her velocity %.2f %.2f, her animations %03X | %03X", rt_frame, a, m, w_secs, f,
+                           clear ? " cleared (her animation re-timed from her walk could never end)" : "",
+                           MEMF(p + 0xF0), MEMF(p + 0xF8), MEM32(p + 0x1B8 + 0x38) >= 0x6C0000u &&
+                           MEM32(p + 0x1B8 + 0x38) < 0x6E0000u ? MEM16(MEM32(p + 0x1B8 + 0x38)) : 0xFFFFu,
+                           MEM32(p + 0x240 + 0x38) >= 0x6C0000u && MEM32(p + 0x240 + 0x38) < 0x6E0000u
+                               ? MEM16(MEM32(p + 0x240 + 0x38)) : 0xFFFFu);
+                if (clear) MEMF(p + 0x11C) = 0.0f, vr_factor_set = 0.0f;
+            }
+        }
         const int rig = mv.steer ? steer_rig(p, &mv.heading) : 0;
         if (!mv.steer && vr_walked) {
             static int told_play, told_out, told_hit;
@@ -1695,6 +1847,9 @@ void sub_004D83B0(void) {
             if (!reacting) {  /* a reaction sets its own (from its +0x11C, 0x4EAE19) */
                 MEMF(p + 0xF0) = 0.0f;
                 MEMF(p + 0xF8) = 0.0f;
+                /* Session 44 (owner 208): VR's walk factor too; left in, a state the game gives none of its own kept
+                 * it, the movement step re-timing that state's animation from a walk no longer there */
+                if (!busy_hold_off()) MEMF(p + 0x11C) = 0.0f, vr_factor_set = 0.0f;
             }
         }
         vr_walked = mv.steer && rig >= 0;
@@ -1711,6 +1866,7 @@ void sub_004D83B0(void) {
             if (floor_v > 0.05f) floor_v = 0.05f;
             if (!(speed >= floor_v) || !isfinite(speed)) speed = floor_v;
             MEMF(p + 0x11C) = factor;  /* the gait and footsteps follow the same walk/run factor */
+            vr_factor_set = factor;
             set_heather_yaw(p, mv.face ? mv.face_yaw : mv.heading);  /* her facing eased (VR), the walk as steered */
             MEMF(p + 0xF0) = sinf(mv.heading) * speed;
             MEMF(p + 0xF8) = cosf(mv.heading) * speed;
@@ -2127,23 +2283,43 @@ void sub_00471800(void) {
 }
 
 /* The angle of a sound in the listener's view: how far behind the head it is, for the mix. Forward is the side the
- * projection's w takes (D3D's +z). */
+ * projection's w takes (D3D's +z).
+ * Session 45 (owner 211, a player: "sound needs to be fixed, so the footsteps play in the both channels. not only left
+ * one"): the game pans by this angle's sine, atan2(x, z): the sound's way across the floor alone, which from its own
+ * camera, metres off, is its way. With the eyes as the listener her own footsteps are under them, a few centimetres
+ * to a side and ahead or behind, and that angle of a few centimetres is any angle: a foot 4 cm left and 2 cm behind
+ * was panned fully left. Now the pan is the sound's sideways share of its whole way from the eyes, up and down in it
+ * (the angle returned is atan2(x, +-sqrt(y^2 + z^2)), its sine x over the whole distance, front and back kept): a
+ * sound under her feet is in both ears alike, as a sound under the head is, and one level with the head panned as
+ * before. How far behind it is (the mix's softening) is weighed the same way, so her steps are not dulled as from
+ * behind her. */
 extern void sub_0060BAE0_gen(void);
 void sub_0060BAE0(void) {
-    if (in_sound3d && head_listener()) {
+    const int eyes = in_sound3d && head_listener();
+    float x = 0, y = 0, zr = 0, z = 0, r = 0;
+    if (eyes) {
         const uint32_t v = ARG(0);
-        const float x = MEMF(v), z = MEMF(v + 8) * (MEMF(0x72C360u + 11 * 4) < 0 ? -1.0f : 1.0f);
-        const float r = sqrtf(x * x + z * z);
+        x = MEMF(v), y = MEMF(v + 4), zr = MEMF(v + 8);
+        z = zr * (MEMF(0x72C360u + 11 * 4) < 0 ? -1.0f : 1.0f);
+        r = sqrtf(x * x + y * y + z * z);
+        if (!isfinite(r)) r = 0;
         ds_set_behind(r > 1e-3f && z < 0 ? -z / r : 0);
-        static int logged, logged_at = -100;
-        if (logged < 60 && rt_frame - logged_at >= 30) {
-            logged++;
-            logged_at = rt_frame;
-            rt_log("testing: frame %d: a 3D sound at %.0f %.0f from the eyes (x right, z ahead): %.2f behind", rt_frame,
-                   x, z, r > 1e-3f && z < 0 ? -z / r : 0.0f);
-        }
     }
     sub_0060BAE0_gen();
+    if (eyes && r > 1e-3f) {
+        const float level = sqrtf(y * y + zr * zr), was = (float)ST0;
+        ST0 = atan2(x, zr < 0 ? -level : level);
+        static int logged, logged_at = -100, near_logged;
+        const int near = r < 2.0f * 490.0f;  /* within 2 m: her own steps, her radio */
+        if ((logged < 60 && rt_frame - logged_at >= 30) || (near && near_logged < 40)) {
+            if (near) near_logged++;
+            else logged++;
+            logged_at = rt_frame;
+            rt_log("testing: frame %d: a 3D sound at %.0f %.0f %.0f from the eyes (x right, y the view's up, z ahead): "
+                   "%.2f behind, panned %+.2f (the floor's way alone %+.2f)", rt_frame, x, y, z,
+                   z < 0 ? -z / r : 0.0f, sinf((float)ST0), sinf(was));
+        }
+    }
 }
 
 /* Each playable frame while a holster draw is under way (above). */
@@ -2719,6 +2895,29 @@ void sh3_vr_frame(void) {
     }
     g.reacting = p ? her_reacting() : 0;
     g.gesture = p ? her_gesture() : 0;
+    g.ladder = g.gesture && (MEM16(0x712C64Au) == 9u || MEM16(0x712C64Au) == 0xAu) ? 1 : 0;
+    {
+        /* 0.1.12 (the ladder report): each ladder logged, the stick's y and how long she was on it */
+        static int on_from = -1, ladders_told;
+        static float most_up, most_down;
+        if (g.ladder) {
+            const uint32_t in = MEM32(0x712C10Cu);
+            const float y = in ? MEMF(in + 0x18u) : 0.0f;
+            if (on_from < 0) {
+                on_from = rt_frame, most_up = 0.0f, most_down = 0.0f;
+                if (ladders_told++ < 40)
+                    rt_log("VR: frame %d: on a ladder (her gesture, request %u, its step %u): the stick goes to the game "
+                           "(forward climbs up, back climbs down)", rt_frame, MEM16(0x712C64Au), MEM8(0x712C18Bu));
+            }
+            if (y < most_up) most_up = y;
+            if (y > most_down) most_down = y;
+        } else if (on_from >= 0) {
+            if (ladders_told <= 40)
+                rt_log("VR: frame %d: off the ladder after %d frames (the game's stick y reached %.2f up, %.2f down)",
+                       rt_frame, rt_frame - on_from, most_up, most_down);
+            on_from = -1;
+        }
+    }
     g.event_hold = p && playable_frame ? event_hold() : 0;
     {
         /* 0.1.9 (owner 168, the puzzles' hint): the game's mode (its main loop's step, at the level the event dispatch
@@ -2953,7 +3152,9 @@ void sh3_vr_frame(void) {
     /* Her body turns with the head while she stands (first person). */
     Sh3VrMove mv;
     sh3vr_move(&mv);
-    if (p && mv.face && !mv.steer && !her_reacting() && !her_gesture() && !(g.playable && event_hold()))
+    if (p && mv.face && !mv.steer && !her_reacting() && !her_gesture() && !her_stomp() &&
+        !(g.playable && event_hold()))  /* (session 45: nor in the stomp, her_stomp; in her other actions it does,
+                                         * as in 0.1.11: a shot standing with two hands keeps her shoulders under them) */
         set_heather_yaw(p, mv.face_yaw);
     MEMF(0x0EC00000u) = 0.0f;  /* no cutscene borders in VR */
     /* A weapon drawn from a holster: equipped between frames, in play only. */
@@ -2990,7 +3191,8 @@ void sh3_vr_frame(void) {
             static int test_busy = -1;
             if (test_busy < 0)
                 test_busy = getenv("SH3_TEST_BUSY") && atoi(getenv("SH3_TEST_BUSY")) > 0 ? atoi(getenv("SH3_TEST_BUSY")) : 0;
-            const int busy = her_gesture() || her_reacting() || swap.state || wait_frames < test_busy;
+            /* (session 44: and while the game stands her for an action, her_busy: a stomp, an attack, a shot) */
+            const int busy = her_gesture() || her_reacting() || her_busy() || swap.state || wait_frames < test_busy;
             if (wait_put && !wait_slot && !(p && g.playable)) {
                 /* (a put-away alone waits for play again: nothing done, nothing let go) */
             } else if (busy && p && g.playable && (wait_secs < 3.0f || !wait_slot)) {
@@ -3001,6 +3203,7 @@ void sh3_vr_frame(void) {
                     rt_log("VR: frame %d: weapon %d %s waits: %s (action %u, movement %u)", rt_frame,
                            wait_slot ? wait_slot : (int)MEM8(0x712C656), wait_slot ? "from a holster" : "put away",
                            her_reacting() ? "her hit reaction plays" : her_gesture() ? "her gesture plays"
+                           : her_busy() ? "the game stands her for an action (a stomp, an attack, a shot)"
                            : swap.state ? "the weapon before is still coming out" : "her gesture plays (testing)",
                            MEM32(0x712C18Cu), MEM32(0x712C190u));
             } else {
@@ -3206,9 +3409,15 @@ void sh3_vr_frame(void) {
         if (quick && !was_quick) {
             for (int c = 0; c < 2; c++) at_pull[c] = MEM32(p + 0x1B8 + 0x88 * (uint32_t)c + 0x38);
         }
+        /* Session 44 (owner 209's report: the pull's second also sped her walk 06D, run 071 and walk-ready 075, started
+         * meanwhile on her legs): only the ready's and the shot's own (her action 7 or 37) on her body's channel (the
+         * first: the action's), on her legs' too only where they play the same (her action and movement one state, as
+         * standing); her walk and run play at their own pace */
+        const uint32_t q_act = MEM32(0x712C18Cu), q_move = MEM32(0x712C190u);
         for (int c = 0; c < 2 && quick; c++) {
             const uint32_t entry = MEM32(p + 0x1B8 + 0x88 * (uint32_t)c + 0x38);
             if (entry < 0x6C0000 || entry >= 0x6E0000 || entry == at_pull[c] || !MEM16(entry + 4)) continue;
+            if ((q_act != 7u && q_act != 37u) || (c == 1 && q_act != q_move)) continue;
             int seen = 0;
             for (int i = 0; i < n_sped; i++) seen |= sped_at[i] == entry;
             if (seen || n_sped >= 8) continue;

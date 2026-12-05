@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 #include <cstring>
 #include <string>
 
@@ -85,6 +86,7 @@ const OptionRow kRows[] = {
     // View
     SW(first_person, "First person", "View", false),
     CH(cutscenes, "Cutscenes", "View", kCutscenes, false),
+    SW(cutscenes_2d, "2D cutscenes", "View", false),  // 0.1.12 (owner 221), off to start
     SW(auto_third_person, "Third person where the game needs it", "View", false),
     SW(height_auto, "Measure your height", "View", false),
     NU(player_height_cm, "Your height", "View", 120.0f, 220.0f, 1.0f, "cm", false),
@@ -156,6 +158,7 @@ const OptionRow kRows[] = {
     SW(hand_sounds, "Hand sounds", "Hands and weapons", false),
     SW(blocking, "Block with your weapon or arms", "Hands and weapons", false),
     SW(shake_free, "Shake to break free", "Hands and weapons", false),
+    SW(grip_debug_view, "Grip debug lines", "Hands and weapons", false),  // 0.1.12 (owner 217), off to start
     // Vibration (keys stay haptics* so earlier sh3vr.ini files keep their settings)
     SW(haptics, "Vibration", "Vibration", false),
     NU(haptics_strength, "Vibration strength", "Vibration", 10.0f, 100.0f, 10.0f, "%", false),
@@ -671,6 +674,121 @@ Vec3 tracking_point(Vec3 w) {
 }
 Quat tracking_quat(Quat w) { return conjugate(map.pre) * to_game(game_yaw_quat(-map.yaw) * w); }
 Vec3 tracking_dir(Vec3 d) { return rotate(conjugate(map.pre), to_game(game_yaw(d, -map.yaw))); }
+
+// 0.1.12 (owner 207's brief, section 9) the rig's grip debug view: this frame's marks, handed to the sim with the frame
+// (show_grip_debug), at most 600.
+static std::vector<DebugMark> debug_marks;
+bool grip_debug() {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("SH3_GRIP_DEBUG");
+        on = e && atoi(e) > 0 ? 1 : 0;
+        if (on) rt_log("VR: testing: the grip debug view on (SH3_GRIP_DEBUG)");
+    }
+    // (0.1.12, owner 217) or "Grip debug lines" on: the same marks over the headset's pictures (draw_debug_marks)
+    return on > 0 || opt.grip_debug_view;
+}
+static void debug_mark(Vec3 a, Vec3 b, bool line, unsigned rgb) {
+    if (!grip_debug() || debug_marks.size() >= 1200) return;
+    DebugMark m;
+    m.a = a, m.b = b, m.line = line;
+    m.rgb[0] = (std::uint8_t)(rgb >> 16), m.rgb[1] = (std::uint8_t)(rgb >> 8), m.rgb[2] = (std::uint8_t)rgb;
+    debug_marks.push_back(m);
+}
+void grip_debug_dot(Vec3 p, unsigned rgb) { debug_mark(p, p, false, rgb); }
+void grip_debug_line(Vec3 a, Vec3 b, unsigned rgb) { debug_mark(a, b, true, rgb); }
+
+// 0.1.12 (owner 217: "Add debug visualization for IK targets, joint constraints, grip anchors, and elbow positions so
+// problems can be objectively diagnosed rather than guessed at"): with "Grip debug lines" on, this frame's marks over eye
+// `e`'s picture in the headset (the target bound to the draw framebuffer, tw x th), each point taken through the eye's
+// pose and field of view as the PC rig's stamp_marks takes it (the same sums): lines about 2 pixels wide (drawn twice,
+// a pixel apart: GL ES draws lines a pixel wide at most for sure), dots as small crosses, over everything.
+static GLuint dbg_prog = 0, dbg_vao = 0, dbg_vbo = 0;
+static bool dbg_failed = false;
+static const char* kDbgVs =
+    "#version 300 es\nprecision highp float;\nlayout(location = 0) in vec2 aP;\nlayout(location = 1) in vec3 aC;\n"
+    "out vec3 vC;\nvoid main() {\n    vC = aC;\n    gl_Position = vec4(aP, 0.0, 1.0);\n}\n";
+static const char* kDbgFs =
+    "#version 300 es\nprecision mediump float;\nin vec3 vC;\nout vec4 oColor;\nvoid main() { oColor = vec4(vC, 1.0); }\n";
+static void draw_debug_marks(int e, int tw, int th) {
+    if (!opt.grip_debug_view || debug_marks.empty() || dbg_failed || tw <= 0 || th <= 0) return;
+    if (!dbg_prog) {
+        dbg_prog = gl_link_program(kDbgVs, kDbgFs, "the grip debug lines'");
+        if (!dbg_prog) {
+            dbg_failed = true;
+            rt_log("VR: the grip debug lines' shader failed: none drawn in the headset");
+            return;
+        }
+        GLint vao = 0, vbo = 0;
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &vbo);
+        glGenVertexArrays(1, &dbg_vao);
+        glGenBuffers(1, &dbg_vbo);
+        glBindVertexArray(dbg_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, dbg_vbo);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (const void*)0);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (const void*)(2 * sizeof(float)));
+        glBindVertexArray((GLuint)vao);
+        glBindBuffer(GL_ARRAY_BUFFER, (GLuint)vbo);
+        rt_log("VR: the grip debug lines ready (\"Grip debug lines\": the marks over the headset's pictures)");
+    }
+    const Pose& eye = fi.eye[e];
+    const float* fov = fi.fov[e];
+    const float tl = std::tan(fov[0]), tr = std::tan(fov[1]), tu = std::tan(fov[2]), td = std::tan(fov[3]);
+    if (!(tr - tl > 1e-3f && tu - td > 1e-3f)) return;
+    auto ndc = [&](Vec3 p, float& x, float& y) {
+        const Vec3 l = rotate(conjugate(eye.orientation), p - eye.position);
+        if (l.z > -0.01f) return false;
+        x = (l.x / -l.z - tl) / (tr - tl) * 2.0f - 1.0f;
+        y = (l.y / -l.z - td) / (tu - td) * 2.0f - 1.0f;
+        return std::isfinite(x) && std::isfinite(y) && std::fabs(x) < 8.0f && std::fabs(y) < 8.0f;
+    };
+    static std::vector<float> v;
+    v.clear();
+    const float px = 2.0f / (float)tw, py = 2.0f / (float)th;
+    auto seg = [&](float x0, float y0, float x1, float y1, const float* c) {
+        for (int k = 0; k < 2; k++) {
+            const float ox = k ? px : 0.0f, oy = k ? py : 0.0f;
+            v.insert(v.end(), {x0 + ox, y0 + oy, c[0], c[1], c[2], x1 + ox, y1 + oy, c[0], c[1], c[2]});
+        }
+    };
+    for (const DebugMark& m : debug_marks) {
+        const float c[3] = {m.rgb[0] / 255.0f, m.rgb[1] / 255.0f, m.rgb[2] / 255.0f};
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        if (!ndc(m.a, x0, y0)) continue;
+        if (!m.line) {
+            seg(x0 - 3 * px, y0, x0 + 3 * px, y0, c);
+            seg(x0, y0 - 3 * py, x0, y0 + 3 * py, c);
+            continue;
+        }
+        if (!ndc(m.b, x1, y1)) continue;
+        seg(x0, y0, x1, y1, c);
+    }
+    if (v.empty()) return;
+    GLint prog = 0, vao = 0, vbo = 0, vp[4] = {0, 0, 0, 0};
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &vbo);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glViewport(0, 0, tw, th);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(1, 1, 1, 1);
+    glUseProgram(dbg_prog);
+    glBindVertexArray(dbg_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, dbg_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(v.size() * sizeof(float)), v.data(), GL_STREAM_DRAW);
+    glDrawArrays(GL_LINES, 0, (GLsizei)(v.size() / 5));
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)vbo);
+    glBindVertexArray((GLuint)vao);
+    glUseProgram((GLuint)prog);
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+}
 Vec3 heather_chest_world() {
     // Her chest: 1.25 m up from her feet (Y down), a hand ahead of her middle.
     const Vec3 fwd{std::sin(game.yaw), 0, std::cos(game.yaw)};
@@ -974,10 +1092,12 @@ ViewMode pick_view_mode() {
     static bool scene_ended_in_eyes = false;  // LIST 48: the last scene frame was in first person
     if (game.cutscene || game.demo) since_scene = 0.0f;
     else if (game.playable) since_scene += frame_dt();
+    // (0.1.12, owner 221: "2D cutscenes" on puts every scene on the screen, the Cutscenes row's "Cinema screen")
+    const int scenes = opt.cutscenes_2d ? 2 : opt.cutscenes;
     if (game.cutscene || game.demo) {
-        if (opt.cutscenes == 2) return ViewMode::kScreen;
-        if (opt.cutscenes == 1 && game.player_valid) return ViewMode::kFirstPerson;
-        if (opt.cutscenes == 0 && scene_first_person()) {  // Dynamic (3: always at the camera)
+        if (scenes == 2) return ViewMode::kScreen;
+        if (scenes == 1 && game.player_valid) return ViewMode::kFirstPerson;
+        if (scenes == 0 && scene_first_person()) {  // Dynamic (3: always at the camera)
             scene_ended_in_eyes = true;
             return ViewMode::kFirstPerson;
         }
@@ -989,8 +1109,8 @@ ViewMode pick_view_mode() {
     // (frames 1924 and 4144, after a load); first person waits for half a second of play after a scene, so the view
     // does not jump to Heather and back between them.
     // A scene that ended in her eyes (dynamic cutscenes) stays there.
-    if (since_scene < 0.5f && opt.cutscenes != 1 && !scene_ended_in_eyes)
-        return opt.cutscenes == 2 ? ViewMode::kScreen : ViewMode::kCamera;
+    if (since_scene < 0.5f && scenes != 1 && !scene_ended_in_eyes)
+        return scenes == 2 ? ViewMode::kScreen : ViewMode::kCamera;
     if (opt.first_person && !third_person && !auto_third && game.player_valid) return ViewMode::kFirstPerson;
     return ViewMode::kCamera;
 }
@@ -1403,8 +1523,9 @@ bool picture_pass(unsigned src, int layer, int w, int h, int tw, int th) {
 // and turning (the stick, smooth turn), the game's camera moving in third person, a scene's camera. Each pixel's depth
 // is taken back to a place by this frame's camera, then through the last frame's camera moved as the head has moved
 // since (the head's movement left out), and the difference in this eye's picture is its motion. Things moving on their
-// own (monsters, doors) get the world's motion only; her own body, arms and hands (within a metre of the eyes in first
-// person) none: they go with the player. A cut (a new room, a snap turn, the game's camera jumping) is marked to skip.
+// own (monsters, doors) get the world's motion only; her own body, arms and hands in first person none: they go with
+// the player (0.1.12: her pixels by their stencil mark; 0.1.4-0.1.11 took all within a metre of the eyes, walls too).
+// A cut (a new room, a snap turn, the game's camera jumping) is marked to skip.
 
 struct MotionCamera {
     bool valid = false;
@@ -1418,10 +1539,22 @@ long presents = 0;          // presents so far (sh3vr_present)
 bool motion_given = false;  // motion has gone to the headset: frames without it keep the last, marked to skip
 GLuint motion_prog = 0, motion_vao = 0, motion_fbo = 0, motion_sampler = 0;
 GLint motion_u_layer = -1, motion_u_back = -1, motion_u_to_head = -1, motion_u_size = -1, motion_u_own = -1;
+GLint motion_u_hands = -1;
 bool motion_gl_failed = false;
 constexpr float kMotionJump = 2.0f;     // metres the world may move against the room in a frame before it is a cut
 constexpr float kMotionTurnCos = 0.906f; // and turn (25 degrees)
-constexpr float kMotionOwnBody = 1.0f;  // metres from the eyes: her body, arms and hands in first person
+// 0.1.12 (a Quest 3 player's 0.1.11 report: "some places have weird distortion affects", gone with Smoother frames
+// off): her own body was told by distance alone, everything within a metre of the eyes given no motion, so a wall, a
+// crate or a door frame that near stood still in the headset's made frames while the world beyond it moved (walking, a
+// smooth turn): a seam a metre out, the near thing dragged with the head. Her own pixels are told by their stencil mark
+// now (bit 0x20: her body and the weapon in her hand, d3d8.c; the probes read it the same way, sh3vr_body.cpp
+// issue_probes), with 15 cm round each controller for a thing held that is not hers; the metre only where the stencil
+// cannot be read (its mode refused: the second pass off for the run).
+constexpr float kMotionOwnBody = 1.0f;  // metres from the eyes: her body, arms and hands (without the stencil's mark)
+constexpr float kMotionOwnHand = 0.15f; // metres round each hand (with the mark)
+GLuint motion_own_prog = 0;
+GLint motion_own_u_layer = -1, motion_own_u_size = -1;
+int motion_stencil = -1;  // the depth read as its stencil: -1 not tried yet, 0 refused (the metre), 1 working
 
 const char* kMotionVs =
     "#version 300 es\nprecision highp float;\n"
@@ -1435,20 +1568,36 @@ const char* kMotionVs =
 const char* kMotionFs =
     "#version 300 es\nprecision highp float;\nprecision highp sampler2DArray;\n"
     "uniform sampler2DArray uDepth;\nuniform float uLayer;\nuniform mat4 uBack;\nuniform mat4 uToHead;\n"
-    "uniform vec2 uSize;\nuniform float uOwn;\nlayout(location = 0) out vec4 oMotion;\n"
+    "uniform vec2 uSize;\nuniform float uOwn;\nuniform vec4 uHand[2];\nlayout(location = 0) out vec4 oMotion;\n"
     "void main() {\n"
     "    vec2 s = gl_FragCoord.xy / uSize;\n"
     "    float d = texture(uDepth, vec3(s.x, 1.0 - s.y, uLayer)).r;\n"
     "    gl_FragDepth = 1.0 - d;\n"
     "    vec4 now = vec4(s * 2.0 - 1.0, d, 1.0);\n"
-    "    if (uOwn > 0.0) {\n"
+    "    if (uOwn > 0.0 || uHand[0].w > 0.0 || uHand[1].w > 0.0) {\n"
     "        vec4 h = uToHead * now;\n"
-    "        if (abs(h.w) > 1e-6 && length(h.xyz / h.w) < uOwn) { oMotion = vec4(0.0); return; }\n"
+    "        if (abs(h.w) > 1e-6) {\n"
+    "            vec3 p = h.xyz / h.w;\n"
+    "            if (length(p) < uOwn || distance(p, uHand[0].xyz) < uHand[0].w ||\n"
+    "                distance(p, uHand[1].xyz) < uHand[1].w) { oMotion = vec4(0.0); return; }\n"
+    "        }\n"
     "    }\n"
     "    vec4 then = uBack * now;\n"
     "    if (then.w <= 1e-6) { oMotion = vec4(0.0); return; }\n"
     "    vec3 before = then.xyz / then.w;\n"
     "    oMotion = vec4(now.xy - before.xy, 2.0 * (before.z - d), 0.0);\n"  // z as the layer's (1 - 2 depth)
+    "}\n";
+// 0.1.12: the second pass, the eyes' depth read as its stencil: her own pixels (bit 0x20) no motion (their depth as
+// the first pass wrote it), the rest left alone.
+const char* kMotionOwnFs =
+    "#version 300 es\nprecision highp float;\nprecision highp usampler2DArray;\n"
+    "uniform usampler2DArray uStencil;\nuniform float uLayer;\nuniform vec2 uSize;\n"
+    "layout(location = 0) out vec4 oMotion;\n"
+    "void main() {\n"
+    "    vec2 s = gl_FragCoord.xy / uSize;\n"
+    "    uint st = texture(uStencil, vec3(s.x, 1.0 - s.y, uLayer)).r;\n"
+    "    if ((st & 32u) == 0u) discard;\n"
+    "    oMotion = vec4(0.0);\n"
     "}\n";
 
 // Why a frame went without fresh motion, told once each.
@@ -1474,10 +1623,22 @@ bool motion_gl() {
     motion_u_to_head = glGetUniformLocation(motion_prog, "uToHead");
     motion_u_size = glGetUniformLocation(motion_prog, "uSize");
     motion_u_own = glGetUniformLocation(motion_prog, "uOwn");
+    motion_u_hands = glGetUniformLocation(motion_prog, "uHand");
     GLint prog = 0, vao = 0;
     glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
     glUseProgram(motion_prog);
     glUniform1i(glGetUniformLocation(motion_prog, "uDepth"), 0);
+    // 0.1.12: her own pixels by their stencil mark (a failed link: the metre from the eyes, as before)
+    motion_own_prog = gl_link_program(kMotionVs, kMotionOwnFs, "smoother frames' own-body pass");
+    if (motion_own_prog) {
+        motion_own_u_layer = glGetUniformLocation(motion_own_prog, "uLayer");
+        motion_own_u_size = glGetUniformLocation(motion_own_prog, "uSize");
+        glUseProgram(motion_own_prog);
+        glUniform1i(glGetUniformLocation(motion_own_prog, "uStencil"), 0);
+    } else {
+        motion_stencil = 0;
+        rt_log("VR: smoother frames: the own-body pass's shader failed: her body told by a metre from the eyes");
+    }
     glUseProgram((GLuint)prog);
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
     glGenVertexArrays(1, &motion_vao);
@@ -1493,7 +1654,8 @@ bool motion_gl() {
 }
 
 // One eye's motion and depth into the headset's images.
-bool motion_draw(unsigned depth_tex, int layer, const MotionTarget& t, const M4& back, const M4& to_head, float own) {
+bool motion_draw(unsigned depth_tex, int layer, const MotionTarget& t, const M4& back, const M4& to_head, float own,
+                 const float hands[8], bool by_mark) {
     GLint prog = 0, vao = 0, tex = 0, active_tex = 0, sampler = 0, draw_fb = 0, viewport[4] = {}, depth_func = 0;
     GLboolean depth_mask = GL_TRUE, color_mask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
     const GLboolean depth_test = glIsEnabled(GL_DEPTH_TEST);
@@ -1535,7 +1697,19 @@ bool motion_draw(unsigned depth_tex, int layer, const MotionTarget& t, const M4&
         glUniformMatrix4fv(motion_u_to_head, 1, GL_FALSE, m);
         glUniform2f(motion_u_size, (float)t.width, (float)t.height);
         glUniform1f(motion_u_own, own);
+        if (motion_u_hands >= 0) glUniform4fv(motion_u_hands, 2, hands);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        if (by_mark) {
+            // her own pixels: no motion, the depth kept (the texture read as its stencil for this draw alone)
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_STENCIL_INDEX);
+            glUseProgram(motion_own_prog);
+            glUniform1f(motion_own_u_layer, (float)layer);
+            glUniform2f(motion_own_u_size, (float)t.width, (float)t.height);
+            glDepthMask(GL_FALSE);
+            glDisable(GL_DEPTH_TEST);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_DEPTH_COMPONENT);
+        }
     } else {
         static bool told = false;
         if (!told) {
@@ -1618,7 +1792,42 @@ void motion_frame(unsigned depth_tex) {
         if (cut) X = M4::identity();
     }
     const M4 pg = M4::from_d3d(p_main);
-    const float own = view_mode == ViewMode::kFirstPerson ? kMotionOwnBody * kUnitsPerMetre : 0.0f;
+    const bool fp = view_mode == ViewMode::kFirstPerson;
+    // 0.1.12: her own pixels by their stencil mark; tried once (a refused mode: the metre from the eyes for the run)
+    if (fp && motion_stencil < 0 && motion_own_prog) {
+        while (glGetError() != GL_NO_ERROR) {
+        }
+        GLint was_tex = 0, was_active = 0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &was_active);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &was_tex);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, depth_tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_STENCIL_INDEX);
+        const GLenum e = glGetError();
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_DEPTH_COMPONENT);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, (GLuint)was_tex);
+        glActiveTexture((GLenum)was_active);
+        motion_stencil = e == GL_NO_ERROR ? 1 : 0;
+        if (motion_stencil)
+            rt_log("VR: frame %d: smoother frames: her own pixels told by their stencil mark (no motion: her body, the "
+                   "weapon in her hand, %.0f cm round each hand); walls and things near her keep the world's motion",
+                   rt_frame, kMotionOwnHand * 100.0f);
+        else
+            rt_log("VR: frame %d: smoother frames: the depth's stencil mode was refused (GL error %04X): her body told by "
+                   "%.1f m from the eyes", rt_frame, (unsigned)e, kMotionOwnBody);
+    }
+    const bool by_mark = fp && motion_stencil == 1;
+    const float own = fp && !by_mark ? kMotionOwnBody * kUnitsPerMetre : 0.0f;
+    float hands[8] = {};
+    if (by_mark) {
+        const Quat qc = conjugate(motion_now.head.orientation);
+        for (int h = 0; h < 2; h++) {
+            if (!fi.hand_valid[h]) continue;
+            const Vec3 p = to_game(rotate(qc, fi.hand_grip[h].position - motion_now.head.position)) * kUnitsPerMetre;
+            hands[4 * h] = p.x, hands[4 * h + 1] = p.y, hands[4 * h + 2] = p.z;
+            hands[4 * h + 3] = kMotionOwnHand * kUnitsPerMetre;
+        }
+    }
     int motion_w = 0, motion_h = 0;
     for (int e = 0; e < 2; e++) {
         MotionTarget t;
@@ -1633,7 +1842,7 @@ void motion_frame(unsigned depth_tex) {
             none(5, "the eye's projection could not be turned round");
             return;
         }
-        if (!motion_draw(depth_tex, e, t, clip * X * clip_inv, clip_inv, own)) {
+        if (!motion_draw(depth_tex, e, t, clip * X * clip_inv, clip_inv, own, hands, by_mark)) {
             none(6, "the motion images could not be drawn into");
             return;
         }
@@ -2347,7 +2556,20 @@ void map_pad() {
     set(kY, c.x);      // map
     set(kStart, c.y);  // inventory
     set(kX, play ? sprinting : c.left_click);           // dash (run): 0.1.6 the Sprint toggle's (update_sprint)
-    set(kLT, c.right_click);                             // search view
+    // 0.1.12 (owner 221: "add an option for 2d cutscenes as a toggle"): in a scene (a movie is on the screen anyway) a
+    // right-stick click switches "2D cutscenes" on or off and saves it, as the View row does; the click does not reach
+    // the game there (its search view is play's). Both sticks clicked together still recentre (stick_chord).
+    const bool scene_click = (game.cutscene || game.demo) && !movie_playing && !flat_screen;
+    if (scene_click && c.right_click && !prev.right_click) {
+        opt.cutscenes_2d = !opt.cutscenes_2d;
+        const bool saved = save_options();
+        buzz(kRight, 0.4f, 0.05f);
+        rt_log("VR: frame %d: the right stick clicked in a scene: 2D cutscenes %s (the scenes %s)%s", rt_frame,
+               opt.cutscenes_2d ? "on" : "off",
+               opt.cutscenes_2d ? "on the screen before you" : kCutscenes[std::clamp(opt.cutscenes, 0, 3)],
+               saved ? "; saved" : "; sh3vr.ini could not be saved");
+    }
+    set(kLT, c.right_click && !scene_click);             // search view
     if (play) {
         set(kLS, off_trigger > 0.6f);                    // flashlight
         uint16_t add = 0;
@@ -2399,7 +2621,10 @@ void map_pad() {
         // First person: VR steers (sh3vr_move: the stick, or the head's walk in the room); the game sees the stick
         // forward by that much, so it walks or runs. 0.1.7 (owner 140): in her hit reaction VR does not steer and the
         // game sees the stick itself, as on the PC (its struggle step counts the directions newly pushed as presses).
-        if (game.reacting) {
+        // 0.1.12 (a player's 0.1.11 report and log: event 108 by the coat hook put her on the ladder, request 9, and she
+        // never moved again): on a ladder too, the game's climb reading the stick's y itself (sh3vr.h ladder). Her other
+        // gestures (a pick-up's bend, the reload) still get no stick, as since 0.1.8: their step reads none.
+        if (game.reacting || game.ladder) {
             p.lx = lx;
             p.ly = -ly;
         } else
@@ -3086,6 +3311,14 @@ bool hint_label_up() {
 }
 bool game_screen_up() { return game_screen; }
 
+// Testing (session 42, owner 204: the game's own stance with each weapon, seen in third person): the PC rig's script
+// "third_person 1" shows the game's camera (its own pose of her: VR's arms are first person's alone) once the script
+// has aligned in first person (QUEST_SIM_ALIGN counts from first person's first frame in play); 0 puts it back.
+void sim_third_person(bool on) {
+    if (third_person != on) rt_log("VR: frame %d: the rig's script: third person %s", rt_frame, on ? "on" : "off");
+    third_person = on;
+}
+
 }  // namespace sh3q
 
 // ================================================================ C API
@@ -3138,9 +3371,10 @@ int sh3vr_start(void) {
     rt_log("VR: on, each eye %dx%d, panel %dx%d, refresh %.0f Hz asked, render scale %.2f, foveation %d, boost %d, "
            "sharpen %d, smoother frames %d", eye_w, eye_h, panel_w, panel_h, opt.refresh_hz, opt.resolution,
            opt.foveation, opt.boost, opt.sharpen, opt.space_warp);
-    rt_log("VR: first person %d, cutscenes %d, height %.0f cm, seated %d, room walk %d, turn %d, left-handed %d, "
-           "holsters %d, physical melee %d, flashlight %d", opt.first_person, opt.cutscenes, opt.player_height_cm,
-           opt.seated, opt.room_walk, opt.turn, opt.left_handed, opt.holsters, opt.physical_melee, opt.flashlight);
+    rt_log("VR: first person %d, cutscenes %d (2D %d), height %.0f cm, seated %d, room walk %d, turn %d, left-handed %d, "
+           "holsters %d, physical melee %d, flashlight %d", opt.first_person, opt.cutscenes, opt.cutscenes_2d ? 1 : 0,
+           opt.player_height_cm, opt.seated, opt.room_walk, opt.turn, opt.left_handed, opt.holsters, opt.physical_melee,
+           opt.flashlight);
     begin_next_frame();
     return 1;
 }
@@ -3228,6 +3462,7 @@ int sh3vr_present(unsigned bb_tex, unsigned depth_tex, int w, int h) {
                     // (through the picture's pass when a picture setting is in use, owner 81).
                     if (!picture_pass(bb_tex, e, w, h, tw, th))
                         glBlitFramebuffer(0, 0, w, h, 0, th, tw, 0, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                    draw_debug_marks(e, tw, th);  // 0.1.12 "Grip debug lines" (owner 217)
                 }
                 motion_frame(depth_tex);  // 0.1.4: smoother frames' motion and depth, beside the eyes' pictures
             }
@@ -3272,6 +3507,19 @@ int sh3vr_present(unsigned bb_tex, unsigned depth_tex, int w, int h) {
         }
         show_pointer();
         show_guide_dot();
+        if (grip_debug()) {
+            // (the controllers as tracked: each grip pose a grey dot, its aim pose a white dot and 10 cm along its
+            // aim; then the frame's marks to the sim)
+            for (int h = 0; h < 2; h++) {
+                if (!fi.hand_valid[h]) continue;
+                grip_debug_dot(fi.hand_grip[h].position, 0x909090);
+                grip_debug_dot(fi.hand_aim[h].position, 0xffffff);
+                grip_debug_line(fi.hand_aim[h].position,
+                                fi.hand_aim[h].position + rotate(fi.hand_aim[h].orientation, {0, 0, -0.10f}), 0xffffff);
+            }
+            hs->show_debug(debug_marks.data(), (int)debug_marks.size());
+            debug_marks.clear();
+        }
         show_wrist_bar();
         show_hold_bar();
         if (opt.show_performance) {
@@ -3426,8 +3674,10 @@ void sh3vr_shadow_part(const uint8_t* verts48, int nverts, const uint16_t* tris,
     if (active && kind == 1) combat_weapon_mesh(verts48, nverts, tris, ntris, consts, key);
     // 0.1.10 (owner 172): her hands as drawn against the weapon in her hand (combat_hand_mesh: whatever the shadow)
     if (active) combat_hand_mesh(verts48, nverts, tris, ntris, consts, kind);
-    // 0.1.7: also while a room lamp casts her shadow (her room shadow is cast from this mesh)
-    if (active && (opt.her_shadow || rt_frame - room_seen < 120)) shadow_part(verts48, nverts, tris, ntris, consts, key, kind);
+    // 0.1.7: also while a room lamp casts her shadow (her room shadow is cast from this mesh). Session 56: not the weapon
+    // while it is held back (sh3vr_weapon_held_back)
+    if (active && (opt.her_shadow || rt_frame - room_seen < 120) && !(kind == 1 && weapon_shape_standin()))
+        shadow_part(verts48, nverts, tris, ntris, consts, key, kind);
 }
 
 int sh3vr_spatial_sound(void) {
@@ -3644,6 +3894,28 @@ int sh3vr_effect_map(const float ndc[3], const float half[2], int tex_w, const f
                    rt_frame, (game.pos[1] - p[1]) / kUnitsPerMetre, tex_w);
     }
     if (fade) *fade = shown;
+    {
+        // 0.1.12 (a player's 0.1.11 report from the flashlight's storeroom, its light "from the boxes in the corner":
+        // "things sometimes appear flat, and objects vanish as you get closer to them"; the rig reaches no such room):
+        // in first person, how many of the game's effects were drawn whole, faded at the edge of the game's picture, or
+        // left out (a glow over her), each 40 s that had any, so a report tells whether its camera's effects are why.
+        static unsigned whole, edged, left_out, wide;
+        static int from = -1;
+        if (!weapon && view_mode == ViewMode::kFirstPerson) {
+            if (from < 0) from = rt_frame;
+            (shown >= 1.0f ? whole : shown > 0.0f ? edged : left_out)++;
+            if (!facing) wide++;
+            if (rt_frame - from >= 2400) {
+                static int told;
+                if (told++ < 60)
+                    rt_log("VR: frame %d: the game's effects in first person over %d frames: %u drawn whole, %u faded at the "
+                           "edge of its camera's picture, %u left out (glows over her); %u of them wide (its points at "
+                           "their places, not turned to the head)", rt_frame, rt_frame - from, whole, edged, left_out, wide);
+                whole = edged = left_out = wide = 0;
+                from = -1;
+            }
+        }
+    }
     {
         // testing (session 22): SH3_FX_LOG=A:B logs every effect of the game's mapped in frames A..B (rt_frame)
         static int fx_from = -2, fx_to = -1;
@@ -3986,6 +4258,7 @@ const float* sh3vr_eye_identity(void) { return eye_ident; }
 int sh3vr_weapon_draw(uint32_t nv, uint32_t np, uint32_t stride, int pal_count, const int* pal_bone, float vsc[96][4]) {
     return active ? combat_weapon_draw(nv, np, stride, pal_count, pal_bone, vsc) : 0;
 }
+int sh3vr_weapon_held_back(void) { return active && weapon_shape_standin() ? 1 : 0; }
 
 int sh3vr_flashlight_place(float* pos, float* dir, float* pos2, float* dir2) {
     return active ? combat_flashlight_place(pos, dir, pos2, dir2) : 0;
@@ -4133,10 +4406,11 @@ void sh3vr_crash_info(FILE* f) {
     std::fprintf(f, "VR: view %s%s%s, menu %s, display %.0f Hz, frame %s\n", kModes[(int)view_mode],
                  third_person ? " (third person chosen)" : "", auto_third ? " (third person for this place)" : "",
                  vr_menu_open ? "open" : "closed", display_hz, have_frame ? "begun" : "none");
-    std::fprintf(f, "VR options: first person %d, cutscenes %d, height %.0f, seated %d, room walk %d, left-handed %d, "
+    std::fprintf(f, "VR options: first person %d, cutscenes %d (2D %d), height %.0f, seated %d, room walk %d, left-handed %d, "
                     "aim by hand %d, two hands %d, melee %d, punches %d, clubs %d, holsters %d, flashlight %d, refresh %.0f, "
                     "resolution %.2f, dynamic resolution %d (the 3D pictures at %.0f%%, %ld displays missed), foveation %d\n",
-                 opt.first_person, opt.cutscenes, opt.player_height_cm, opt.seated, opt.room_walk, opt.left_handed,
+                 opt.first_person, opt.cutscenes, opt.cutscenes_2d ? 1 : 0, opt.player_height_cm, opt.seated,
+                 opt.room_walk, opt.left_handed,
                  opt.aim_by_hand, opt.two_hand, opt.physical_melee, opt.punches, opt.gun_club, opt.holsters, opt.flashlight,
                  opt.refresh_hz, opt.resolution, opt.dynamic_resolution ? 1 : 0, sh3vr_picture_scale() * 100.0f,
                  hs ? hs->displays_missed() : 0L, opt.foveation);

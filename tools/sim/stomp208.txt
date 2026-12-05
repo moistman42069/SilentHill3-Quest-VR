@@ -1,0 +1,125 @@
+# SH3 Quest VR, the PC rig (session 44, owner 208: a player on 0.1.9: "When I fired my pistol multiple times rapid
+# fire, suddenly I began to glide forward in any direction I aimed in, could not open or interact with any doors, and
+# none of the enemies appeared to notice me"; their last run's log: rapid fire at two monsters, then stomps on them with
+# Sprint on and the stick held (reaction 80, frames 121177-121590), and after the stomps no shot, no action button and
+# no door for the rest of the run). glide208 (rapid fire walking and running) came back each time (vr720), so this is
+# the stomp: gate335's way into the hall with the handgun drawn, its dog met and downed by the knife sweeps
+# (SH3_SWEEP_ATTACKER), the stick held forward throughout and Sprint on, A pressed every 30 frames (the stomp: A with the
+# trigger released by a monster that is down), then the stick let go and A at nothing. Must show: her action 45 (the
+# stomp) ending each time, back to her walk or stand, and the action button working after.
+# Run with "Melee damage" 400% in the game folder's sh3vr.ini and
+# QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60
+# SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return" SH3_GIVE="10:10,15:20" SH3_EQUIP=1
+# SH3_STEER_TO="-14500,21000;-13700,22500;-13406,23244;16450,19300" SH3_STEER_AT_ATTACKER=1 SH3_SWEEP_ATTACKER=20
+# SH3_STATE_LOG=1 SH3_WALK_LOG=10
+7740 left_y 1
+8100 left_y 0
+8105 shot s08105-at-the-door
+8110 lh_x 0.200
+8110 lh_y 0.100
+8110 lh_z -0.300
+8120 left_grip 1
+8126 left_grip 0
+8140 lh_x 0
+8140 lh_y 0
+8140 lh_z 0
+8200 left_y 1
+8205 shot s08205-hall
+8420 a 1
+8424 a 0
+8432 shot s08432-stomps
+8450 a 1
+8454 a 0
+8480 a 1
+8484 a 0
+8510 a 1
+8514 a 0
+8540 a 1
+8544 a 0
+8570 a 1
+8574 a 0
+8582 shot s08582-stomps
+8600 a 1
+8604 a 0
+8630 a 1
+8634 a 0
+8640 left_click 1
+8642 left_click 0
+8660 a 1
+8664 a 0
+8690 a 1
+8694 a 0
+8720 a 1
+8724 a 0
+8732 shot s08732-stomps
+8750 a 1
+8754 a 0
+8780 a 1
+8784 a 0
+8810 a 1
+8814 a 0
+8840 a 1
+8844 a 0
+8870 a 1
+8874 a 0
+8882 shot s08882-stomps
+8900 a 1
+8904 a 0
+8930 a 1
+8934 a 0
+8960 a 1
+8964 a 0
+8990 a 1
+8994 a 0
+9020 a 1
+9024 a 0
+9032 shot s09032-stomps
+9050 a 1
+9054 a 0
+9080 a 1
+9084 a 0
+9110 a 1
+9114 a 0
+9140 a 1
+9144 a 0
+9170 a 1
+9174 a 0
+9182 shot s09182-stomps
+9200 a 1
+9204 a 0
+9230 a 1
+9234 a 0
+9260 a 1
+9264 a 0
+9290 a 1
+9294 a 0
+9320 a 1
+9324 a 0
+9332 shot s09332-stomps
+9350 a 1
+9354 a 0
+9380 a 1
+9384 a 0
+9410 a 1
+9414 a 0
+9440 a 1
+9444 a 0
+9470 a 1
+9474 a 0
+9482 shot s09482-stomps
+9500 a 1
+9504 a 0
+9530 a 1
+9534 a 0
+9560 a 1
+9564 a 0
+9590 a 1
+9594 a 0
+9640 left_y 0
+9700 shot s09700-stick-let-go
+9720 a 1
+9724 a 0
+9760 left_y 1
+9840 shot s09840-walk-after
+9860 left_y 0
+9900 quit 0

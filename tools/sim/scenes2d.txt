@@ -1,0 +1,21 @@
+# SH3 Quest VR, the PC rig (session 51, 0.1.12, owner 221: "add an option for 2d cutscenes as a toggle"). Run with
+# QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60 SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return"
+# and sh3vr.ini as the defaults ("cutscenes_2d" not in it: off). Lines before 7312 count raw frames (the opening's
+# scene, as in check265.txt); from 7312 on they count from the first frame of play in first person.
+# 1. In the opening's scene the right stick clicked: "the right stick clicked in a scene: 2D cutscenes on (the scenes on
+#    the screen before you); saved", the scene on the screen (s02330); clicked again: "... off (the scenes Dynamic ...)",
+#    the scene back as Dynamic shows it (s02420). sh3vr.ini written with "cutscenes_2d = 0" at the end.
+# 2. In play the right stick clicked alone: no such line (its search view, the game's).
+2290 shot s02290-before
+2300 right_click 1
+2320 right_click 0
+2330 shot s02330-2d
+2360 shot s02360-2d
+2380 right_click 1
+2400 right_click 0
+2420 shot s02420-3d
+7318 shot c07318-play
+7330 right_click 1
+7350 right_click 0
+7360 shot c07360-play-click
+7400 quit 0

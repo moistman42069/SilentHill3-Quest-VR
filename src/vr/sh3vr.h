@@ -77,6 +77,12 @@ typedef struct Sh3VrGame {
     /* 0.1.8 (owner 152): a gesture of the game's own plays (an item's pick-up bending down or reaching, the game's
      * reload: her action 0x28, sh3.c her_gesture): VR's walk and turn wait, as for a reaction. */
     int gesture;
+    /* 0.1.12 (a player's 0.1.11 report: the ladder by the coat hook "you end up glitching into it, which forces you to
+     * quit the game"): she is on a ladder, the game's own gesture with the request 0x712C64A 9 (climbing up) or 0xA
+     * (down). Its step (movement 0x28: 0x4D5FF0, the requests' switch at 0x4D6031) climbs a rung only while the pad's
+     * stick y ([0x712C10C] + 0x18) is under -0.4 (up) or over 0.4 (down); VR fed the game no stick in a gesture, so she
+     * hung there for good. The stick goes to the game on a ladder (sh3vr_pad), as on the PC. */
+    int ladder;
     /* 0.1.8 (owner 152): an event of the game's holds her (an examine's message up, a door, a pick-up: sh3.c
      * event_hold): VR's walk and turn wait, the Sprint toggle's run ends, the room's walk does not follow the head. */
     int event_hold;
@@ -208,6 +214,9 @@ const float *sh3vr_eye_identity(void);
  * the beam saber's blade, moved too (a glow: not in her shadow, d3d8.c her_shadow_capture); 3 for the weapon in a mirror's
  * reflection of her (0.1.9: held as hers through the reflection; marked as hers, not her shadow's caster). */
 int sh3vr_weapon_draw(uint32_t nv, uint32_t np, uint32_t stride, int pal_count, const int *pal_bone, float vsc[96][4]);
+/* Session 56: 1 while the weapon in her hand is held back (its first draw ever, its own shape not yet built): its draws
+ * taken for its shape, not drawn (d3d8.c), nor cast in her shadow. */
+int sh3vr_weapon_held_back(void);
 /* LIST 24, 46 (the moving parts drawn whole, the parts in the hand): the weapon's draw in passes, each through the
  * game's own shader, lights and textures (the PC VR mod moved vertices in the buffer, which stretched the faces a moving
  * part shares with the body). A pass is a set of faces: the game's own (local triangle indices from the draw's first

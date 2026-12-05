@@ -1068,3 +1068,34 @@ stage's; rigtools/stages.py, event_gives.py, event_show.py) read for every event
   separately, each segment's skin kept out of the weapon's shape (weapon_clearance), the way from the even curl
   checked a quarter at a time; the hand's place on the grip is unchanged (its knuckles stay where the 0.1.8 fit put
   them).
+
+## Session 51 (2026-12-03): ladders, the stick in each movement state, the hidden list, 2D cutscenes (players' 0.1.11 reports, owner 221)
+
+- **Ladders are one of her gestures.** A ladder's event (event 108 by the coat hook in a player's log) asks the
+  gesture request 0x0712C64A = 9 (from below) or 0xA (from above), played as her action and movement 0x28 (sh3.c
+  her_gesture). The movement step 0x004EADD0 calls MEM32(0x006D8ED0 + 4 x movement) (movement 40: the thunk
+  0x004EABD0, a tail jump to 0x004D5FF0). 0x004D5FF0 switches on the request (0x004D6031: the bytes at 0x004D6F88 by
+  request - 4, the targets at 0x004D6F70): 9 goes to 0x004D6839, 0xA to 0x004D6275, 4/6/11/15 to 0x004D6257, 7 to
+  0x004D6066, 14 to 0x004D603F, 5/8/12/13 to its end. The ladder's phases (0x0712C18B, a 14-way switch at 0x004D6F94)
+  climb a rung only while the pad's stick y ([0x0712C10C] + 0x18) is under -0.4 (0x00691FB4, up) with byte +0 clear, or
+  over 0.4 (0x0068F114, down) with byte +1 clear (0x004D6558 / 0x004D65D0 for 0xA, 0x004D69BD / 0x004D69EF for 9).
+  VR fed the game no stick in any gesture (0.1.8), so she hung on the ladder for good (the player's log: "her gesture
+  (action 40, movement 40, request 9)" at frame 32379, never over). 0.1.12 hands the stick to the game on a ladder.
+- **Which movement states read the stick** (rigtools/stick_states.py: each state's step followed through its direct
+  calls for a load of [0x0712C10C] and a float read at +0x14, x, or +0x18, y): states 5-23 (standing, walking,
+  running, turning: x, and y in 10, 13-15, 18, 21-23), 40 (the gesture step, the ladder's requests alone) and 43
+  (+0x14 into her turn, +0x114). The hit reactions' steps (34-36) read none (their struggle counts presses in
+  0x004D44E0). Note: the table read from 0x006D8ED4 (session 28) is the same array one entry on; the call indexes it
+  from 0x006D8ED0.
+- **The hidden list is the game's scenes' alone** (corrected in session 51 after a first reading): 0x00439A90 (from
+  0x0068603E) clears the count 0x00742A64 each frame; 0x00439A00 / 0x00439A30 add a model (word, and its second word
+  from the object at +0x82 for 0x439A30) only when their second argument is 0, and are called only from 0x00420C10
+  (from 0x00685B35; with no scene it shows 0x100, adding nothing) and four scene steps, 0x00421BD0, 0x00422580,
+  0x00422BA0 and 0x00423610. 0x004259D0 (from 0x00685F9D) picks the step by the scene number at 0x0072C8B4 (a switch of
+  81 values at 0x00425FB4 / 0x00425F18; 0 runs 0x00420830, which lists nothing), set from 0x00466FD0: [0x00898324]
+  while a demo runs (0x00898308 == 2), else 0. The steps hide models by the scene's time (0x00466FC0: [0x00898334])
+  against thresholds. So in play nothing is listed, and 0x0043A0F0 never hides a model this way. 0.1.12's build 352
+  logged listed models near the head; build 353 drops that line (it could only fire in a scene).
+- **The flashlight's storeroom** (the Nightmare Mall, first floor, beside the ladies' room; its light switched off by
+  a switch on the wall, the flashlight "between" the boxes in the corner with a splash of light): not reached on the
+  rig. A player saw things flat and objects vanishing as they came close there.

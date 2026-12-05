@@ -16,6 +16,15 @@
 // part left open or two parts overlapping are still right by the majority), a tie by the nearest face's side. Her
 // fingers, palm and knuckles then ask the field (trilinear, sampled along each segment), the capsules until it is ready.
 // About 2 mm a grid step (the long melee weapons a little coarser: at most 2.5 million points a weapon, 2 bytes each).
+// Session 56 (build 380's vr1230, at every weapon's first draw: for the 36 frames before its faces were taken and the
+// 10 its field took, her thumb's rest was searched against the capsules, fatter than the weapon: none of its tries read
+// clear, the first by its place taken, 4 to 15 mm in them; her fingers stopped short on them): its faces are first taken
+// 1 frame in the hand (build 382: 4), a field to use at once, and taken again at 36 to check it (the same faces within 0.05 units,
+// else its field is built again from the later ones and used once ready); and the faces so checked are kept in the
+// game's folder (sh3quest_shapes.bin): as a later game starts each weapon's field is built from them (one at a time, on a
+// thread of its own), so its own shape is there as it is first drawn, and checked as above. SH3_SHAPE_EARLY=0: one take
+// at 36 frames (0.1.8's way), =N the first take N frames in; SH3_SHAPE_FILE=0: none kept or
+// read; SH3_SHAPE_WITHHOLD=N (the rig: ready_field).
 
 #include "sh3vr_internal.h"
 
@@ -54,11 +63,18 @@ struct Field {
     float mn[3]{};
     int faces = 0, inside = 0, ties = 0;
     float build_ms = 0;
+    bool early = false;    // (session 56) its faces taken 1 frame in the hand, or kept from an earlier game: to check
+    bool kept = false;     // (session 56) ... kept from an earlier game (sh3quest_shapes.bin)
+    bool checked = false;  // (session 56) its faces those taken 36 frames in the hand (or found the same)
     Field() {
         for (int& f : sig_frame) f = -1;
     }
 };
-Field* fields[kShapeProfiles];  // (never freed: a build still running at exit keeps its own)
+Field* fields[kShapeProfiles];  // (never freed: a build still running at exit keeps its own; one replaced may be read)
+Field* checks[kShapeProfiles];  // (session 56) the faces taken 36 frames in the hand, to check an early field against
+int generation = 0;             // (session 56) how many fields have become ready (one replacing another too)
+constexpr float kSameFaces = 0.05f;  // (session 56) model units (0.1 mm): faces taken again lying where they lay
+constexpr char kKeptMagic[8] = {'S', 'H', '3', 'Q', 'S', 'H', 'P', '1'};
 
 inline Vec3 closest_on_tri(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
     // (Ericson, Real-Time Collision Detection 5.1.5)
@@ -226,8 +242,21 @@ void build(Field* f) {
     f->state.store(2, std::memory_order_release);
 }
 
+// (session 56, the rig only) SH3_SHAPE_WITHHOLD=N: each weapon's own shape, built or not, read as not built in each of
+// its first N frames in her hand, as on its first draw ever before its field is built (shape_withheld): her hand placed
+// by the stand-in; shape_truth(true) reads the shape all the same, for the log's measure of her hand as drawn against
+// the weapon itself in those frames.
+int withhold_frames() {
+    static const int n =
+        std::getenv("SH3_SHAPE_WITHHOLD") ? std::max(0, std::atoi(std::getenv("SH3_SHAPE_WITHHOLD"))) : 0;
+    return n;
+}
+int hand_frames = 1 << 30;  // (the frames the weapon has been in her hand, shape_hand_frames)
+bool truth = false;
+
 const Field* ready_field(int p) {
     if (p < 0 || p >= kShapeProfiles || !fields[p]) return nullptr;
+    if (!truth && withhold_frames() > 0 && hand_frames < withhold_frames()) return nullptr;
     return fields[p]->state.load(std::memory_order_acquire) == 2 ? fields[p] : nullptr;
 }
 
@@ -291,20 +320,169 @@ void write_slices(const Field& f, int profile) {
         }
     }
 }
+
+// (SH3_SHAPE_EARLY=N on the rig: the first take N frames in the hand, 1 if not set (vr1280, build 384: every weapon's
+// take 1 frame in the same as at 36, 0.008 units apart at the most, as at 4); 0: one take at 36)
+int early_frames() {
+    static const int n =
+        std::getenv("SH3_SHAPE_EARLY") ? std::clamp(std::atoi(std::getenv("SH3_SHAPE_EARLY")), 0, 35) : 1;
+    return n;
+}
+bool early_on() { return early_frames() > 0; }
+const char* early_text() {  // ("taken N frames in", for the log)
+    static char t[40];
+    std::snprintf(t, sizeof t, "taken %d frames in", early_frames());
+    return t;
+}
+const char* early_note() {  // (" (taken N frames in, to be checked at 36)")
+    static char t[60];
+    std::snprintf(t, sizeof t, " (%s, to be checked at 36)", early_text());
+    return t;
+}
+bool file_on() {
+    static const bool on = !(std::getenv("SH3_SHAPE_FILE") && std::atoi(std::getenv("SH3_SHAPE_FILE")) == 0);
+    return on;
+}
+
+// (every draw of it taken; or, should one of its draws never come, those taken 30 frames on: a weapon's draws all come
+// every frame it is drawn, so one not come by then is another model of it, as the steel pipe's second signature, never
+// drawn with its first. Session 31: it waited 10 s, and vr384's steel pipe was put away before its shape was built, so
+// its hand was never fitted)
+bool all_taken(const Field& f) {
+    if (f.sigs <= 0 || f.tri.empty()) return false;
+    bool all = true;
+    int last = -1, first = 1 << 30;
+    for (int s = 0; s < f.sigs; s++) {
+        all = all && f.sig_frame[s] >= 0;
+        last = std::max(last, f.sig_frame[s]);
+        if (f.sig_frame[s] >= 0) first = std::min(first, f.sig_frame[s]);
+    }
+    return (all && last < rt_frame) || (first < (1 << 30) && rt_frame - first > 30);
+}
+
+void kept_path(char* out, size_t n) { std::snprintf(out, n, "%s/sh3quest_shapes.bin", rt_game_dir); }
+
+// (session 56) The faces of every weapon's field checked (this game's, or kept from an earlier one) written to
+// sh3quest_shapes.bin: a new file, put in the old one's place. Each: its profile, its draws' count, its draws taken, and
+// its faces (9 floats a face, model units).
+void save_kept() {
+    if (!file_on()) return;
+    char path[600], tmp[620];
+    kept_path(path, sizeof path);
+    std::snprintf(tmp, sizeof tmp, "%s.new", path);
+    int32_t count = 0;
+    for (int p = 0; p < kShapeProfiles; p++)
+        if (fields[p] && (fields[p]->checked || fields[p]->kept) && fields[p]->state.load(std::memory_order_acquire) != 3)
+            count++;
+    FILE* fp = std::fopen(tmp, "wb");
+    if (!fp) {
+        rt_log("VR: the weapons' shapes could not be kept for the next game: %s not written", tmp);
+        return;
+    }
+    const int32_t version = 1;
+    bool ok = std::fwrite(kKeptMagic, 1, 8, fp) == 8 && std::fwrite(&version, 4, 1, fp) == 1 &&
+              std::fwrite(&count, 4, 1, fp) == 1;
+    for (int p = 0; p < kShapeProfiles && ok; p++) {
+        const Field* f = fields[p];
+        if (!f || !(f->checked || f->kept) || f->state.load(std::memory_order_acquire) == 3) continue;
+        const int32_t head[4] = {p, f->sigs, f->draws, (int32_t)f->tri.size()};
+        ok = std::fwrite(head, 4, 4, fp) == 4 && std::fwrite(f->tri.data(), 4, f->tri.size(), fp) == f->tri.size();
+    }
+    ok = std::fclose(fp) == 0 && ok;
+    if (ok) {
+        std::remove(path);
+        ok = std::rename(tmp, path) == 0;
+    }
+    if (!ok) {
+        std::remove(tmp);
+        rt_log("VR: the weapons' shapes could not be kept for the next game: %s not written whole", path);
+        return;
+    }
+    rt_log("VR: frame %d: the weapons' shapes kept for the next game: %d in %s", rt_frame, (int)count, path);
+}
+
+// (session 56) The faces kept from an earlier game (save_kept): each weapon's field built from them as the game starts,
+// one after another on a thread of their own; any fault in the file, none of it used.
+void load_kept(const char* const* names) {
+    if (!file_on()) return;
+    char path[600];
+    kept_path(path, sizeof path);
+    FILE* fp = std::fopen(path, "rb");
+    if (!fp) {
+        rt_log("VR: no weapons' shapes kept from an earlier game (%s): each taken as it is first drawn", path);
+        return;
+    }
+    char magic[8];
+    int32_t version = 0, count = 0;
+    std::vector<std::pair<int, Field*>> got;
+    bool ok = std::fread(magic, 1, 8, fp) == 8 && std::memcmp(magic, kKeptMagic, 8) == 0 &&
+              std::fread(&version, 4, 1, fp) == 1 && version == 1 && std::fread(&count, 4, 1, fp) == 1 && count >= 0 &&
+              count <= kShapeProfiles;
+    for (int i = 0; i < count && ok; i++) {
+        int32_t head[4];
+        ok = std::fread(head, 4, 4, fp) == 4 && head[0] >= 0 && head[0] < kShapeProfiles && head[1] >= 1 &&
+             head[1] <= kShapeSigs && head[2] >= 1 && head[3] >= 9 && head[3] % 9 == 0 && head[3] <= 9 * 400000;
+        for (const auto& g : got) ok = ok && g.first != head[0];
+        if (!ok) break;
+        Field* f = new Field();
+        f->tri.resize((size_t)head[3]);
+        ok = std::fread(f->tri.data(), 4, f->tri.size(), fp) == f->tri.size();
+        for (size_t k = 0; k < f->tri.size() && ok; k++) ok = std::isfinite(f->tri[k]);
+        f->sigs = head[1], f->draws = head[2], f->early = true, f->kept = true;
+        got.push_back({(int)head[0], f});
+    }
+    std::fclose(fp);
+    if (!ok) {
+        for (const auto& g : got) delete g.second;
+        rt_log("VR: the weapons' shapes kept in %s could not be read (cut short or another file): each taken as it is "
+               "first drawn", path);
+        return;
+    }
+    std::vector<Field*> build_list;
+    for (const auto& g : got) {
+        g.second->state.store(1, std::memory_order_release);
+        fields[g.first] = g.second;
+        build_list.push_back(g.second);
+        rt_log("VR: %s's own shape: %d faces kept from an earlier game, its field being built (checked when it is drawn)",
+               names && g.first < 10 ? names[g.first] : "a weapon", (int)(g.second->tri.size() / 9));
+    }
+    if (!build_list.empty())
+        std::thread([build_list]() {
+            for (Field* f : build_list) build(f);
+        }).detach();
+}
 }  // namespace
 
-bool shape_wanted(int profile) {
-    if (profile < 0 || profile >= kShapeProfiles) return false;
-    return !fields[profile] || fields[profile]->state.load(std::memory_order_acquire) == 0;
+// (session 56) the frames the weapon must have been in the hand for its faces to be taken (0: none wanted): 1 for its
+// first take (a field to use at once), 36 for the take that checks it (and the only one, SH3_SHAPE_EARLY=0)
+int shape_wanted(int profile) {
+    if (profile < 0 || profile >= kShapeProfiles) return 0;
+    const Field* f = fields[profile];
+    if (!f || f->state.load(std::memory_order_acquire) == 0) return early_on() ? early_frames() : 36;
+    if (!f->early || f->checked) return 0;
+    const Field* c = checks[profile];
+    return !c || c->state.load(std::memory_order_acquire) == 0 ? 36 : 0;
 }
 
 void shape_add(int profile, int sig, int sigs, uint32_t key, const float* tri9, int ntris) {
     if (profile < 0 || profile >= kShapeProfiles || sig < 0 || sig >= kShapeSigs || sigs <= 0 || sigs > kShapeSigs ||
         ntris <= 0 || !tri9)
         return;
-    if (!fields[profile]) fields[profile] = new Field();
-    Field& f = *fields[profile];
-    if (f.state.load(std::memory_order_acquire) != 0) return;
+    // (session 56: the first take, or the one that checks an early field)
+    Field* to = nullptr;
+    if (!fields[profile] || fields[profile]->state.load(std::memory_order_acquire) == 0) {
+        if (!fields[profile]) {
+            fields[profile] = new Field();
+            fields[profile]->early = early_on();
+            fields[profile]->checked = !fields[profile]->early;
+        }
+        to = fields[profile];
+    } else if (fields[profile]->early && !fields[profile]->checked) {
+        if (!checks[profile]) checks[profile] = new Field(), checks[profile]->checked = true;
+        if (checks[profile]->state.load(std::memory_order_acquire) == 0) to = checks[profile];
+    }
+    if (!to) return;
+    Field& f = *to;
     f.sigs = sigs;
     if (f.sig_frame[sig] >= 0 && f.sig_frame[sig] != rt_frame) return;  // this draw's part taken in an earlier frame
     for (uint32_t k : f.keys)
@@ -316,33 +494,65 @@ void shape_add(int profile, int sig, int sigs, uint32_t key, const float* tri9, 
 }
 
 int shape_frame(const char* const* names) {
+    static bool loaded = false;  // (session 56: the faces kept from an earlier game, as the game starts)
+    if (!loaded) loaded = true, load_kept(names);
     int became = -1;
+    bool save = false;
     for (int p = 0; p < kShapeProfiles; p++) {
         Field* f = fields[p];
         if (!f) continue;
-        const int st = f->state.load(std::memory_order_acquire);
         const char* name = names && p < 10 ? names[p] : "a weapon";
-        if (st == 0 && f->sigs > 0 && !f->tri.empty()) {
-            bool all = true;
-            int last = -1, first = 1 << 30;
-            for (int s = 0; s < f->sigs; s++) {
-                all = all && f->sig_frame[s] >= 0;
-                last = std::max(last, f->sig_frame[s]);
-                if (f->sig_frame[s] >= 0) first = std::min(first, f->sig_frame[s]);
+        // (session 56) an early field checked against its faces taken 36 frames in the hand: kept if they lie where its
+        // own lay, else built again from them and put in its place once ready
+        if (Field* c = checks[p]) {
+            const int cs = c->state.load(std::memory_order_acquire);
+            if (cs == 0 && all_taken(*c)) {
+                float most = 0.0f;
+                bool same = c->tri.size() == f->tri.size();
+                for (size_t i = 0; same && i < c->tri.size(); i++)
+                    most = std::max(most, std::fabs(c->tri[i] - f->tri[i])), same = most <= kSameFaces;
+                if (same) {
+                    f->checked = true;
+                    checks[p] = nullptr;
+                    rt_log("VR: frame %d: %s's own shape checked: its %d faces taken again 36 frames in the hand lie where "
+                           "those its field was built from (%s) lie, %.3f units apart at the most", rt_frame, name,
+                           (int)(c->tri.size() / 9), f->kept ? "kept from an earlier game" : early_text(), most);
+                    delete c;
+                    if (!f->kept) save = true;
+                } else {
+                    c->state.store(1, std::memory_order_release);
+                    rt_log("VR: frame %d: %s's own shape: its faces taken again 36 frames in the hand (%d from %d draws) "
+                           "are not those its field was built from (%d, %s%s): its field built again from them", rt_frame,
+                           name, (int)(c->tri.size() / 9), c->draws, (int)(f->tri.size() / 9),
+                           f->kept ? "kept from an earlier game" : early_text(),
+                           c->tri.size() == f->tri.size() ? ", some farther apart than 0.05 units" : "");
+                    std::thread([c]() { build(c); }).detach();
+                }
+            } else if (cs >= 2) {
+                checks[p] = nullptr;
+                if (cs == 2) {
+                    fields[p] = c;  // (the one it replaces never freed: read this frame, perhaps)
+                    f = c;
+                    rt_log("VR: frame %d: %s's own shape: the field built from its faces taken again takes the place of "
+                           "the one before", rt_frame, name);
+                } else {
+                    f->checked = true;
+                    rt_log("VR: frame %d: %s's own shape: its faces taken again out of bounds: its field kept as it was",
+                           rt_frame, name);
+                }
             }
-            // (every draw of it taken; or, should one of its draws never come, those taken 30 frames on: a weapon's
-            // draws all come every frame it is drawn, so one not come by then is another model of it, as the steel
-            // pipe's second signature, never drawn with its first. Session 31: it waited 10 s, and vr384's steel pipe
-            // was put away before its shape was built, so its hand was never fitted)
-            if ((all && last < rt_frame) || rt_frame - first > 30) {
-                f->state.store(1, std::memory_order_release);
-                rt_log("VR: %s's own shape: %d faces from its %d draws in the hand, its field being built", name,
-                       (int)(f->tri.size() / 9), f->draws);
-                std::thread([f]() { build(f); }).detach();
-            }
+        }
+        const int st = f->state.load(std::memory_order_acquire);
+        if (st == 0 && all_taken(*f)) {
+            f->state.store(1, std::memory_order_release);
+            rt_log("VR: %s's own shape: %d faces from its %d draws in the hand%s, its field being built", name,
+                   (int)(f->tri.size() / 9), f->draws, f->early ? early_note() : "");
+            std::thread([f]() { build(f); }).detach();
         } else if (st >= 2 && !f->told) {
             f->told = true;
             if (st == 2) {
+                generation++;
+                if (f->checked && !f->early) save = true;  // (taken 36 frames in: an early one is kept once checked)
                 rt_log("VR: %s's own shape ready (%.0f ms): %d faces, bounds %.1f..%.1f %.1f..%.1f %.1f..%.1f (model units), "
                        "a grid %dx%dx%d at %.2f units (%.1f mm), %d points inside, %d ties",
                        name, f->build_ms, f->faces, f->mn[0], f->hi[0], f->mn[1], f->hi[1], f->mn[2], f->hi[2], f->n[0],
@@ -354,8 +564,15 @@ int shape_frame(const char* const* names) {
                 rt_log("VR: %s's own shape: its faces out of bounds, left to its capsules", name);
         }
     }
+    if (save) save_kept();
     return became;
 }
+
+int shape_generation() { return generation; }
+
+void shape_hand_frames(int frames) { hand_frames = frames; }
+bool shape_withheld() { return withhold_frames() > 0 && hand_frames < withhold_frames(); }
+void shape_truth(bool on) { truth = on; }
 
 bool shape_ready(int profile) { return ready_field(profile) != nullptr; }
 

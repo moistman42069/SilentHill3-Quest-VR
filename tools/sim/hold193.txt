@@ -243,3 +243,4 @@
 7960 shot h-up45rollR45-side
 7962 view_free 0
 7970 shot h-end-eyes
+7990 quit 0

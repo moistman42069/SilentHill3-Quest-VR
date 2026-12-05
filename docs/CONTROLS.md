@@ -23,6 +23,7 @@ released A stomps; both views; docs/GAME_FACTS.md.
 | Move                   | Left stick (towards where the head looks by default, or the left hand: Walk towards); walking in the room | Left stick (the game's own) |
 | Turn                   | Right stick: smooth (or snap 45°)                      | Right stick (the game's)              |
 | Run (dash)             | Left stick click: runs until clicked again or the stick is let go ("Sprint toggle", on; off: held in) | Left stick click (the same) |
+| Climb a ladder         | A at the ladder, then the left stick: forward climbs up, back climbs down (0.1.12: the stick goes to the game on a ladder) | The same |
 | Action / examine / talk | A (0.1.7: what you look at, when the way she faces misses it; a tick and a buzz on a use); or reach out and grip (Grab with the hand) | A                                     |
 | Ready weapon (aim)     | Main trigger (held)                                    | Main grip or main trigger (held)      |
 | Attack / fire          | Main trigger; melee: swing the weapon; empty hands: punch | Main trigger (with the weapon ready) |
@@ -37,6 +38,7 @@ released A stomps; both views; docs/GAME_FACTS.md.
 | VR menu                | Left menu button held 1 second (the game pauses under it) | Left menu button held 1 second (the game pauses under it) |
 | First / third person   | VR menu, View, "First person"                          | VR menu, View, "First person"         |
 | Recentre the view      | Both sticks clicked together                           | Both sticks clicked together          |
+| 2D cutscenes on / off  | Right stick click in a cutscene (0.1.12; also the View switch "2D cutscenes") | The same |
 
 ## Hands and weapons (first person)
 

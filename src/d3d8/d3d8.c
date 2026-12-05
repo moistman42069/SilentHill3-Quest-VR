@@ -1697,11 +1697,17 @@ static void her_shadow_capture(const uint8_t *verts48, uint32_t nv, const uint16
     sh3vr_shadow_part(verts48, (int)nv, tris, ntris, shader_last_consts, key, shader_held_draw ? 1 : 0);
 }
 static void vr_draw_passes(const Sh3VrWeaponPass *passes, int npass, const uintptr_t *base, const GLuint *bufs,
-                           GLint base_vertex, const uint8_t *game_verts, uint32_t game_nv, uint32_t key) {
+                           GLint base_vertex, const uint8_t *game_verts, uint32_t game_nv, uint32_t key, int held_back) {
     if (!vr_pass_ebo) { glGenBuffers(1, &vr_pass_ebo); glGenBuffers(1, &vr_pass_vbo); }
     for (int k = 0; k < npass; k++) {
         const Sh3VrWeaponPass *p = &passes[k];
         if (p->ntris <= 0 || !p->tris) continue;
+        if (held_back) {  /* session 56: its faces taken, nothing drawn (sh3vr_weapon_held_back) */
+            if (p->verts) her_shadow_capture((const uint8_t *)p->verts, (uint32_t)p->nverts, p->tris, p->ntris,
+                                             key ^ (uint32_t)(k + 1) * 0x9E3779B9u);
+            else if (game_verts) her_shadow_capture(game_verts, game_nv, p->tris, p->ntris, key ^ (uint32_t)(k + 1) * 0x9E3779B9u);
+            continue;
+        }
         uintptr_t pb[16];
         GLuint pbufs[16];
         memcpy(pb, base, sizeof pb);
@@ -1879,12 +1885,16 @@ METHOD(dev_DrawIndexedPrimitive, 6) {
         /* LIST 56 (session 14): this draw told apart from the others across frames (her shadow's parts) */
         const uint32_t key = vb ? (vb->mem + first * 48u) * 2654435761u ^ ARG(4) * 40503u ^ ARG(5) * 97u : 0;
         const uint8_t *verts48 = vb && vb->mem && dev->stride[0] == 48 ? (const uint8_t *)GPTR(vb->mem + first * 48u) : NULL;
-        if (npass > 0) vr_draw_passes(passes, npass, base, bufs, (GLint)first, verts48, ARG(3), key);
+        /* session 56: the weapon in her hand held back on its first draw ever, until its own shape is built: its faces
+         * still taken (her_shadow_capture), nothing of it drawn, its reflection neither (sh3vr_weapon_held_back) */
+        const int held_back = shader_held_draw && sh3vr_weapon_held_back();
+        if (npass > 0) vr_draw_passes(passes, npass, base, bufs, (GLint)first, verts48, ARG(3), key, held_back);
         else {
-            ROUTED(route, (draw_setup(base, bufs, 0), gl_buffer(ib, GL_ELEMENT_ARRAY_BUFFER)),
-                   glDrawElementsBaseVertex(prim_mode(ARG(1)), prim_verts(ARG(1), ARG(5)),
-                                            is32 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT,
-                                            (void *)(uintptr_t)(ARG(4) * (is32 ? 4 : 2)), dev->base_vertex));
+            if (!held_back)
+                ROUTED(route, (draw_setup(base, bufs, 0), gl_buffer(ib, GL_ELEMENT_ARRAY_BUFFER)),
+                       glDrawElementsBaseVertex(prim_mode(ARG(1)), prim_verts(ARG(1), ARG(5)),
+                                                is32 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT,
+                                                (void *)(uintptr_t)(ARG(4) * (is32 ? 4 : 2)), dev->base_vertex));
             if ((route == 0 || route == 2) && verts48 && (her_mark == 1 || shader_held_draw == 1) && shader_last_main) {
                 enum { kMaxTris = 8192 };
                 static uint16_t tris[kMaxTris * 3];

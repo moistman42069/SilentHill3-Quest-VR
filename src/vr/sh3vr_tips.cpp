@@ -41,7 +41,7 @@ namespace {
 // flashlight's is "flashlight_hand" (0.1.7-0.1.8's "flashlight" is left unread), so its new second line, what the
 // chest pocket's grip does, shows once to players who saw the old one too.
 const char* const kTipKeys[kTipCount] = {"start", "flashlight_hand", "use", "item", "held", "gun", "melee", "health",
-                                         "puzzle", "door"};
+                                         "puzzle", "door", "ladder"};
 constexpr int kReloadGuns = 4;
 const int kReloadItems[kReloadGuns] = {9, 10, 11, 12};
 const char* const kReloadKeys[kReloadGuns] = {"reload_stun_gun", "reload_handgun", "reload_shotgun",
@@ -217,6 +217,8 @@ std::string holster_line(bool gun) {
            " and let go. Grip there to draw it";
 }
 const char* const kHealthWatch = "Health low: turn your left wrist toward you to see it on her watch";
+// 0.1.12 (a player's 0.1.11 report: stuck on the ladder by the coat hook): the game's climb takes the left stick
+const char* const kLadderLine = "On a ladder: push the left stick forward to climb up, back to climb down";
 std::string heal_line() {
     return opt.holster_pouch ? "To heal: press B for your supplies, or grip at the belt pouch"
                              : "To heal: press B for your supplies";
@@ -442,6 +444,9 @@ void tip_lines(std::vector<std::string>& out) {
         out.push_back(std::string(kPuzzleHead) + " - " + kPuzzlePad);
     }
     out.push_back("Grabbed or knocked down - " + held_line());
+    out.push_back("Ladders - push the left stick forward to climb up, back to climb down");  // 0.1.12
+    // 0.1.12 (owner 221): the scenes' own switch (hints show only in play, so the page says it)
+    out.push_back("Cutscenes - click the right stick in a cutscene for 2D cutscenes (flat, on a screen), again for 3D");
     out.push_back("Guns - " + gun_fire());
     if (opt.two_hand) {
         out.push_back(std::string("Handgun - ") + kHandgunSteady);
@@ -518,6 +523,15 @@ void tips_frame() {
     }
     if (fp && started && game.hp_max > 0 && game.hp > 0 && game.hp < 0.5f * game.hp_max && due(kTipHealth))
         queue_health();
+    // 0.1.12: on a ladder (either view: the stick climbs in both), before any line waiting; gone once she is off it
+    if (game.ladder && due(kTipLadder)) add(kTipLadder, true, kLadderLine, 20, true);
+    if (!game.ladder) {
+        if (current.kind == kTipLadder) end_current("she is off the ladder");
+        int n = 0;
+        for (int i = 0; i < queued; i++)
+            if (queue[i].kind != kTipLadder) queue[n++] = queue[i];
+        queued = n;
+    }
 
     // The line up now: its time counts while the label shows it in full; then a short gap; then the next
     if (current.kind < 0 && now >= gap_until) next_page();

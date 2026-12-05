@@ -146,6 +146,10 @@ class Options {
             "Dynamic: you see through Heather's eyes while the scene shows her, and stand where the game's camera is "
             + "when it shows something else or her face up close. First person: always her eyes. Cinema screen: the "
             + "scene on a big screen before you. At the camera: always where the game's camera is, the scene around you."),
+        // 0.1.12 (owner 221: "add an option for 2d cutscenes as a toggle"); off to start, so Cutscenes' choice stands
+        sw("cutscenes_2d", "2D cutscenes", VIEW, false,
+            "Every cutscene flat, on a big screen before you, whatever Cutscenes says. In a cutscene, click the right "
+            + "stick to switch it on or off."),
         sw("auto_third_person", "Third person where the game needs it", VIEW, true,
             "Places where the game's own camera shows what matters switch to third person and back."),
         sw("height_auto", "Measure your height", VIEW, true,
@@ -278,6 +282,10 @@ class Options {
         sw("shake_free", "Shake to break free", HANDS, true,
             "When a monster knocks you down or holds you, shake your controllers to get free sooner, as pressing the "
             + "buttons quickly does in the game (the buttons still work too)."),
+        sw("grip_debug_view", "Grip debug lines", HANDS, false,
+            "For testing: lines over the view showing where each hand is aimed on the weapon, her arm's bones, the "
+            + "circle her elbow can move on, where it was placed, her shoulders' axes, and her wrist's bend (green "
+            + "easy, yellow far, red past its range). Off for normal play."),
         // Vibration (the keys stay haptics* so earlier settings carry over)
         sw("haptics", "Vibration", VIBRATION, true, "Shots, hits, holsters, touching the world."),
         number("haptics_strength", "Vibration strength", VIBRATION, 10f, 100f, 10f, "%", 100f, ""),

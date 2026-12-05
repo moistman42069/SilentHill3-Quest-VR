@@ -69,6 +69,10 @@ struct Options {
     int cutscenes = 0;  // 0 dynamic (her eyes while the scene shows her, else the game's camera: LIST 48; the default), 1 first
                         // person, 2 cinema screen, 3 at the camera (0.1.3, owner 87: the row says "Dynamic"; 0.1.2's
                         // own switch "Dynamic cutscenes" off with "In the scene at the camera" is 3: load_options)
+    // 0.1.12 (owner 221: "add an option for 2d cutscenes as a toggle"): every scene on the flat screen before you (the
+    // Cutscenes row's "Cinema screen"), whatever that row says; off (the default) keeps the row's choice. A right-stick
+    // click in a scene switches it (sh3vr.cpp map_pad). The game's movies are on that screen either way.
+    bool cutscenes_2d = false;
     bool auto_third_person = true;  // LIST 35: third person where the game's own camera is needed
     bool height_auto = true;     // LIST 42 (session 6): the player's height measured from the headset, standing
     float player_height_cm = 165.0f;  // "Your height" when it is not measured
@@ -76,6 +80,10 @@ struct Options {
     bool room_walk = true;       // walking in the room moves Heather
     int body = 0;                // Heather's body in first person: 0 shown (her head hidden), 1 hidden (hands only)
     bool arms_follow = true;     // LIST 19: her arms reach the controllers (IK on her own bones), her own hands at the ends
+    // 0.1.12 (owner 217: "Add debug visualization for IK targets, joint constraints, grip anchors, and elbow positions so
+    // problems can be objectively diagnosed"): the grip debug lines over the eyes' pictures in the headset (the PC rig's
+    // SH3_GRIP_DEBUG view); off to start, a testing view
+    bool grip_debug_view = false;
     bool body_fade = true;       // LIST 43: Jak's body fade near the eyes
     bool hide_arms_near = false; // LIST 43: her arms fade from further away (12-30 cm, not 7-16)
     bool spatial_sound = true;   // LIST 34: 3D sounds placed from the head (sh3.c, the listener of 0x46CDF0 / 0x46CFE0)
@@ -243,6 +251,11 @@ Quat world_quat(Quat tracking);
 Vec3 world_dir(Vec3 tracking_dir);
 Vec3 tracking_point(Vec3 world);
 Quat tracking_quat(Quat world);
+// 0.1.12 (owner 207's brief, section 9) the PC rig's grip debug view (SH3_GRIP_DEBUG=1): dots and lines (tracking
+// space, metres; rgb 0xRRGGBB) laid over the sim's pictures of this frame (none on the headset); grip_debug(): on.
+bool grip_debug();
+void grip_debug_dot(Vec3 tracking, unsigned rgb);
+void grip_debug_line(Vec3 tracking_a, Vec3 tracking_b, unsigned rgb);
 Vec3 heather_chest_world();    // first person: where her chest is (the flashlight's place)
 float player_height_m();       // the player's height (m): measured standing (the default) or "Your height"
 
@@ -302,6 +315,8 @@ struct FingerGeo {
     Vec3 seg[3];
     Vec3 axis;
     float joint[3];
+    Vec3 across;               // session 43, the thumb's: its bend across the palm toward the little finger (unit)
+    Vec3 twist;                // session 57c, the thumb's: its metacarpal's line, + its opposition twist (ThumbPose)
 };
 struct HerHand {
     bool valid = false;
@@ -314,6 +329,26 @@ extern float index_spread[2];
 // Session 31: each hand's thumb swung sideways at its root as drawn (degrees, the same rotation; body_fingers sets it,
 // the thumb laid along a gun's frame or round a handle: sh3vr_body.cpp thumb_rest).
 extern float thumb_spread[2];
+// Session 43 (owner 207's brief, section 5, "thumb opposition"; notes/agent-thumb-refs-0.1.12.md and its cross-check):
+// her thumb's joints all bent about one axis, the fingers' kind (across its first segment in the palm's plane), so its
+// middle and last joints lifted it out of the palm like a fifth finger. A real thumb is turned about a quarter turn from
+// the fingers: those two joints bend it across the palm toward the little finger, about an axis near the palm's normal
+// (godot-xr-tools' fist: 3 degrees from it, 88 from ours). Each hand's `lane` as drawn (0 .. 1; body_fingers sets it,
+// the thumb round a gun's grip, thumb_wrap): joint j's bend axis turned from the old one toward the across one
+// (FingerGeo::across, sk.thumb_n) by kThumbAcross[j] of it, as ROCK's thumb lanes blend theirs; 0 is the thumb before.
+extern float thumb_lane[2];
+constexpr float kThumbAcross[3] = {0.0f, 0.5f, 1.0f};
+// Session 44: the lanes a gun's thumb is searched in (thumb_wrap; its best then refined by 0.15 either way): 0 the thumb
+// before; 0.8 the references' pistol wrap (godot-xr-tools' "Pistol": its middle joint's axis 0.39 of the way across,
+// its last 0.82); 1 the farthest across (its middle joint 0.5, its last 1: their fist's last, not its middle joint's 1,
+// which no gun's grip asks; the cross-check's D2). Across the palm its two outer joints close no farther than
+// kThumbAcrossMost (60 and 52.5 degrees: godot's fist 45 and 58, FRIK's closed 21 and 64, SHF's 37 and 53);
+// kThumbMost (72, 63) stays the lift's alone, the thumb before.
+constexpr int kThumbLanes = 4;
+constexpr float kThumbLane[kThumbLanes] = {0.0f, 0.4f, 0.8f, 1.0f};
+constexpr float kThumbAcrossMost = 1.5f;
+// Joint j's bend axis at `lane` from the old one (`bend`) and the across one (both unit, in any one frame), unit.
+Vec3 thumb_joint_axis(Vec3 bend, Vec3 across, int j, float lane);
 // Session 36 (owner message 169: "shape the fucking hand around them with no clipping"): each joint's curl over its
 // finger's as drawn (0: every joint at the finger's curl; body_fingers sets it, a finger round a weapon's grip closed
 // joint by joint; sh3vr_ik.cpp pose_fingers draws it, sh3vr_body.cpp finger_points3 bends the same).
@@ -329,6 +364,43 @@ extern float finger_joint_off[2][5][3];
 // the floor). [0] the thumb, [1] the fingers.
 constexpr float kFingerBackMost = -0.40f;
 constexpr float kFingerBack[2][3] = {{3.0f, 0.5f, 0.5f}, {1.0f, 0.45f, 0.6f}};
+// Session 42 (owners 202, 203: "thumb should wrap around the pistol, you know, like every other fuckjing vr game ever",
+// "refine ALL guns with this in mind"): a gun's thumb closes each joint past a fist's (curl 1: 25, 40 and 35 degrees,
+// her thumb's model limits) to wrap the grip, as far as kThumbMost (45, 72 and 63 degrees: a real thumb's root, middle
+// and last joints close about that far round a handle); every other finger, and a thumb anywhere else, stop at 1.
+constexpr float kThumbMost = 1.8f;
+inline float curl_most(int f) { return f == kThumb ? kThumbMost : 1.0f; }
+// Session 57c (owner 244-245: "Stop treating the thumb as an ordinary curling finger ... anatomically correct thumb
+// opposition, adduction, and flexion across the CMC, MCP, and IP joints"): her thumb as its own joint chain. Each joint
+// turns about its own axes as the joints before it carry them (a skeleton's local axes), from her model's rest thumb:
+//   CMC (its root, the trapeziometacarpal joint): `abd` about her thumb's bend axis (sk.bend, FingerGeo::axis: + lifts
+//     the metacarpal toward the palm's side, palmar abduction), `flex` about the axis across her palm (sk.thumb_n,
+//     FingerGeo::across: + sweeps it across the palm toward her little finger), `twist` about the metacarpal's own line
+//     (sk.thumb_t, FingerGeo::twist: + pronation, the pad turned to face her palm and fingers: opposition);
+//   MCP: `mcp_flex` about the across axis as carried (+ flexion), `mcp_abd` about the bend axis as carried;
+//   IP: `ip_flex` about the across axis as carried (+ flexion); `ip_abd` about the bend axis as carried, only the free
+//     hand's curl (thumb_pose_of_curl: the one-axis thumb before, drawn exactly as it was).
+// Degrees. The signs are anatomical on either hand: each axis is signed by what it does on that hand (ik.cpp setup).
+// Fitted to godot-xr-tools' thumbs within 1 degree a segment (scratchpad fit_chain.py): their Grip (a fist round a
+// handle) CMC 1 -15 -5, MCP 40 1, IP 58; their Pistol CMC -14 -9 8, MCP 19 22, IP 41.
+struct ThumbPose {
+    float abd = 0, flex = 0, twist = 0;
+    float mcp_flex = 0, mcp_abd = 0;
+    float ip_flex = 0, ip_abd = 0;
+};
+// The thumb's joints as drawn (body_fingers sets them each frame her hand is read; sh3vr_ik.cpp pose_fingers draws
+// them, sh3vr_body.cpp finger_points3 and finger_frames lay the probes alike). thumb_posed[h]: the chain is drawn
+// (thumb_lane[h] is then kThumbPosedLane, so every caller that lays the thumb as drawn gets the chain).
+extern ThumbPose thumb_pose[2];
+extern bool thumb_posed[2];
+constexpr float kThumbPosedLane = -2.0f;
+// Each joint's turn from rest (q[j] turns segment j as drawn), the rest axes L (bend), N (across), T (twist) given in
+// any one frame, unit.
+void thumb_chain(const ThumbPose& t, Vec3 L, Vec3 N, Vec3 T, Quat q[3]);
+// The free hand's one-axis curl, each joint's c3[j] (0.1.11's thumb, curl_most's range), as a chain pose.
+ThumbPose thumb_pose_of_curl(const float c3[3]);
+// A real thumb's joint ranges (degrees), so no pose hyperextends or twists past one: thumb_pose_clamp.
+ThumbPose thumb_pose_clamp(const ThumbPose& t);
 struct Capsule {
     Vec3 a, b;                 // world
     float r;                   // game units
@@ -344,7 +416,42 @@ bool ik_hand_bone_for_pose(int h, const Pose& pose, Vec3 axes[3], Vec3& origin);
 bool ik_pose_for_hand_bone(int h, const Vec3 axes[3], Vec3 origin, Pose& out);
 // Her shoulder (tracking, metres) and her arm's reach from it to the hand bone (metres), as the arm was last solved.
 bool ik_arm_reach(int h, Vec3& shoulder, float& reach);
-extern int arms_ik_frame;      // the frame her arms were last put at the controllers
+// Session 52: a weapon's second grip for hand h this frame (a controller grip pose, tracking), before the weapon is held
+// back toward her; past her reach, her collar turns forward toward it (VRArmIK's limit, 33 degrees)
+void ik_reach_want(int h, const Pose& pose);
+// 0.1.12 (session 49): her wrist's bend toward the palm and to the side (degrees) for her hand at a controller grip pose,
+// her arm as last solved, its elbow at its least straining place round its circle clear of her eyes, over her shoulder
+// and (build 351) her trunk, as the wrist's limit leaves them out (session 50; the other hand's turn on its grip weighs it).
+bool ik_wrist_for_pose(int h, const Pose& pose, float& flex, float& dev);
+// 0.1.12 (session 50, build 349): the wrist's strain at that bend (the joint-limit cost against the American Academy of
+// Orthopaedic Surgeons' wrist range, sh3vr_ik.cpp wrist_strain: 0 at the range's middle), -1 past its range; `share`, if
+// given: its share of the range (1 at its edge)
+float ik_wrist_strain(int h, float flex, float dev, float* share = nullptr);
+// 0.1.12 (session 50): the other hand's turn on its grip as drawn (degrees: round the handle, across the palm) and the
+// fingers closing round the grip at the fitted hold (bit f for finger f; -1 not tried yet), for the pictures' log
+void combat_second_turn_now(float& rod, float& palm, int& held);
+// 0.1.12 (session 49, build 348): which of hand h's four fingers, closing at `pose` (tracking), meet the weapon in hand
+// (bit f for finger f; sh3vr_body.cpp): the other hand's turn on its grip keeps every finger that closes round the grip
+// at the fitted hold closing round it; `curls` (session 50), if given, each finger's curl where it meets it (-1: none)
+int body_grip_fingers_meeting(int h, const Pose& pose, float* curls = nullptr);
+// 0.1.12 (session 50, build 352): the nearest of hand h's palm and blended skin to the weapon at `pose` (the fit's
+// reading; its fingers closed to curls[f], below 0 or none 0.3; metres, below 0 in it): the turn on the grip keeps her
+// palm out of the weapon
+float body_grip_palm_clear(int h, const Pose& pose, const float* curls);
+// 0.1.12 (session 52): hand h on the second grip at `pose` as body_fingers draws it there (each finger wrapped, the
+// thumb at its rest), its whole skin against the weapon and her main hand as drawn (body_grip_mesh's reading; metres,
+// below 0 in either; 1e9 before her hand's skin is taken): the turn on the grip judged as it will be drawn
+float body_grip_hand_clear(int h, const Pose& pose);
+// Session 59: hand h at `pose` with its fingers and thumb as drawn last frame (its thumb as the grasp laid it), all its
+// skin but her wrist's against the weapon (metres, below 0 in it; 1e9 before her hand's skin is taken): a take's eased
+// pose judged as it will be drawn
+float body_drawn_hand_clear(int h, const Pose& pose);
+// Session 59: the other hand as drawn the last frame it eased onto its grip (body_fingers; 1e9 on any other frame)
+float body_easing_drawn_clear(int h);
+// Session 58: hand h's palm points (palm_points: each knuckle, the heel of the hand 7.5 cm behind it, both faces; the
+// thumb's root) at `pose` (tracking): where her hand reaches along a grip as it is turned there
+int body_palm_points(int h, const Pose& pose, Vec3 out[18]);
+extern int arms_ik_frame;   // the frame her arms were last put at the controllers
 extern Vec3 game_head;         // LIST 48: the middle of her head as the game's animation posed it (before VR), world ...
 extern int game_head_frame;    // ... in this frame
 extern Vec3 game_head_fwd;     // 0.1.5: where her face points as the game posed her head (world, unit) ...
@@ -363,9 +470,13 @@ bool ik_forearm(int h, Vec3& elbow, Vec3& wrist, Vec3* watch_out = nullptr);  //
 // frame (world); `watch_out`: out of the back of her wrist as its twist bone turns it (LIST 49; zero when not solved)
 bool ik_hand_drawn(int h, Vec3& wrist, Vec3 knuckle[4], Vec3 thumb[3]);  // 0.1.10: her hand's bones as last drawn
 float ik_wrist_bend(int h);  // session 38: hand h's wrist bend as last drawn (degrees; -1 before her arms are solved)
+// session 49: hand h's wrist as last drawn, toward the palm and to the side (degrees), and its share of the wrist's range
+bool ik_wrist_split(int h, float& flex, float& dev, float& share);
 // Session 38 (owner 178): how far hand h drawn at `pose` turns its wrist-to-knuckles line from the controller's, her real
 // hand's (degrees): the bend her drawn wrist takes there, her arm following the controller's forearm (sh3vr_body.cpp).
 float body_wrist_swing(int h, const Pose& pose);
+bool body_trigger_on(int h, float* curl);  // (session 57: the trigger finger on this gun's trigger, anchor_check)
+float body_aim_swing(int h, const Pose& pose);  // (session 54: her hand off the controller's aim ray, degrees)
 bool ik_fingers_drawn(int h, Vec3 joint[5][3]);  // ... and each finger's joints (its segments' bones' origins)
 // 0.1.10: which hand of hers a palette bone (its origin; `axes`, its axes, when given, must match too: a forearm bone
 // shares her wrist's origin) is, -1 neither; `own`: the hand's own bone; `seg`: the finger segment it is or rides on
@@ -388,6 +499,8 @@ bool weapon_shown_in_hand();   // a weapon is drawn at the main hand (first pers
 bool combat_gun_in_hand();
 bool weapon_two_handed();     // 0.1.6: the other hand on the weapon's second grip (her body keeps facing the head)
 float combat_two_hand_ease();  // 0.1.11: the other hand's ease onto the second grip (0 off it .. 1 on it)
+bool combat_second_turning();  // 0.1.12 (session 49): the other hand turning on its grip (its fingers wait, as easing)
+bool combat_two_at_once();     // 0.1.12 (session 57): the other hand went onto its grip at once this take (its thumb too)
 // Owner 61 (session 14): the beam saber in the VR hand with physical melee on: the main trigger is the game's ready alone
 // (its beam lit, action 7), the attack the swings' own (vr202: the attack held with the ready gave action 37, no beam).
 bool combat_trigger_readies();
@@ -486,12 +599,16 @@ float weapon_clearance(int hand, Vec3 a, Vec3 b);
 // hand on the slide or the cocking knob. Its fingers' curl round that grip when nothing stops them (the measured one).
 int weapon_hand_role(int hand);
 int weapon_shape_key();  // session 36: the profile held and whether its own shape is ready (-1: none placed)
+bool weapon_shape_standin();  // session 56: the weapon held is placed and its own shape not yet built (held back)
 float weapon_two_share(int hand);  // the other hand's share of the second grip, eased (0 .. 1)
 float weapon_hold_curl(int hand);
 float weapon_hold_thumb(int hand);  // 0.1.7: the second hand's thumb curl on its grip (-1: as its fingers)
 // The game's own gripping hand shown for hand h on the weapon held (its group in Heather's model), -1 her finger hand.
 int native_hand_group(int hand);
 bool weapon_is_gun();
+// Session 42 (owners 202, 203): whether the weapon in hand is one whose thumb wraps its grip (the guns and the stun gun;
+// the melee weapons keep session 31's thumb, thumb_rest)
+bool weapon_thumb_wraps();
 // 0.1.8 (owner message 146: "the fuckin finger isnt even on the trigger and two hand grip hand is still a bit off"):
 // how hand h would hold the weapon at `pose` (tracking), sh3vr_body.cpp: each finger closing until it meets the weapon
 // (the other hand: the main hand's fingers too), her palm against it, and a gun's main hand with its trigger finger's
@@ -522,7 +639,11 @@ struct GripFit {
     int mesh_part = -1;
     float pads = 0;         // session 31: the fingers' pads off the weapon past 3 mm, summed (metres)
     float wrist = 0;        // session 38 (owner 178): her wrist's bend there from her real hand (body_wrist_swing)
-    float arm = 1e9f;       // session 38 (vr555/556): her forearm as drawn there off the weapon (combat_forearm_clear, m)
+    float aim = 0;          // session 54 (owner 232): her hand's way there (wrist to middle knuckle) off the controller's
+                            // aim ray, the way the real hand points (degrees; body_aim_swing)
+    float strain = -1;      // session 54 (owner 232): her wrist's share of its range there, her arm solved to it as drawn
+    float strain_fl = 0, strain_dv = 0;  // (ik_wrist_for_pose, wrist_strain; -1 unread) and its bend (degrees)
+    float arm = 1e9f;      // session 38 (vr555/556): her forearm as drawn there off the weapon (combat_forearm_clear, m)
     int why = 0;            // (8, session 38: the other hand's wrist bent past fit_wrist_most; 9, her forearm in the
                             // weapon there, SH3_FIT_ARM=1)
     int finger = -1;   // the finger turned away for (why 3, 4)
@@ -534,6 +655,11 @@ struct GripFit {
     // (session 39, the rig, SH3_FIT_REF: her main hand as drawn there against the game's own hand on the weapon, mm: the
     // two ways' mean, hers to the game's, the game's to hers; -1 none)
     float ref = -1, ref_ours = -1, ref_theirs = -1;
+    // (session 53, the rig, SH3_FIT_THUMB: a gun's main hand's thumb wrapped round its grip there, thumb_wrap: its root's
+    // curl, its two outer joints', its lane across her palm, its pad off her middle finger's middle segment and off her
+    // middle or ring finger's skin (m); `thumb_wrapped` false: none clear and resting there)
+    bool thumb_wrapped = false;
+    float thumb_c0 = 0, thumb_c1 = 0, thumb_lane = 0, thumb_mid = 0, thumb_fing = 0;
 };
 void body_grip_fit(int h, const Pose& pose, bool main, const GripTrigger& trig, GripFit& out);
 // (session 39, the rig: SH3_FIT_REF, sh3vr_combat.cpp) her hand's points (tracking) against the game's own hand on the
@@ -570,16 +696,22 @@ bool weapon_trigger_place(uint32_t nv, uint32_t np, float m[12]);
 bool body_trigger_pull_curls(int h, const Pose& pose, float ct, float sp, float out[5]);
 float body_trigger_shown(int h);
 bool grip_fit_mode_on();      // 0.1.8's fitted hands (SH3_GRIP_FIT=0 on the rig: 0.1.7's, for comparisons)
-void body_grip_report(int h, const Pose& pose, char* out, int size);  // the rig's record of a hand's place (the fit)
+void body_grip_report(int h, const Pose& pose, char* out, int size,
+                      bool fit_thumb = true);  // the rig's record of a hand's place (the fit; session 58: fit_thumb)
 Vec3 body_finger_joint(int h, const Pose& pose, int f, float c, int j);  // finger f's joint j (0 root .. 3 tip), tracking
 // 0.1.8 (owner messages 146-148): each weapon's own shape from its mesh as drawn in the hand (sh3vr_shape.cpp): its faces
 // taken once (model units of the held bone, wound outward; `sig` the weapon's draw, of `sigs`), made into a signed
 // distance field on a thread of its own; her fingers, palm and knuckles stop on it (weapon_clearance).
-bool shape_wanted(int profile);  // its faces still to take
+int shape_wanted(int profile);  // the frames in the hand its faces wait for (0: none wanted; session 56: 1 the first
+                                // take, 36 the one that checks it)
 void shape_add(int profile, int sig, int sigs, uint32_t key, const float* tri9, int ntris);
 int shape_frame(const char* const* names);  // each frame: a shape whose faces are all taken starts building; the
                                             // profile whose field just became ready (-1 none)
 bool shape_ready(int profile);
+int shape_generation();  // session 56: how many weapons' fields have become ready (one replacing another too)
+void shape_hand_frames(int frames);  // session 56: the frames the weapon has been in her hand (place_weapon)
+bool shape_withheld();               // session 56, the rig (SH3_SHAPE_WITHHOLD=N): its shape read as not built now
+void shape_truth(bool on);           // session 56, the rig: read the weapon's shape though withheld (the log's measure)
 float shape_point(int profile, Vec3 p);            // model units: its signed distance (negative: inside); 1e9 not ready
 float shape_segment(int profile, Vec3 a, Vec3 b);  // ... the least along a segment
 // Hand h's palm and fingers as drawn (tracking capsules, metres): the other hand's fingers stop on them.
@@ -647,6 +779,7 @@ unsigned reload_hint_texture(int& w, int& h, int& box_w);  // the hint (top row 
 void reload_shot();                     // Heather fired: the handgun's slide cycles
 float reload_part_back(int item);       // how far the gun's slide, knob or pump is back now (m)
 float reload_pump_back();               // the shotgun's pump drawn back by the other hand (m), 0 none
+bool reload_second_is_pump();            // the gun in hand is worked by a pump (its second grip is the pump)
 bool reload_magazine_out(int item);     // the gun's magazine is out of it (dropped, the new one not yet seated)
 int reload_held_part(int hand);         // the part (PartKind) the hand holds, -1 none
 // The other hand on the slide or the cocking knob: where it is shown (it stays on the part as the part moves).
@@ -656,6 +789,7 @@ void reload_crash_info(FILE* f);
 // ---------------------------------------------------------------- hints (sh3vr_tips.cpp, owner messages 143, 144)
 
 enum TipKind { kTipStart, kTipFlashlight, kTipUse, kTipItem, kTipHeld, kTipGun, kTipMelee, kTipHealth, kTipPuzzle, kTipDoor,
+               kTipLadder,  // 0.1.12 (the ladder report): on a ladder, the stick climbs
                kTipCount };
 void tip_event(int kind);       // something a hint is about came up (a grab: kTipHeld; within reach: kTipUse, kTipItem)
 void tip_moment_over(int kind); // ... and is over (she is free): its line ends, its waiting lines go

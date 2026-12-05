@@ -42,7 +42,7 @@ namespace sh3q { bool sim_second_spot(float out[3]); }
 namespace sh3q { bool sim_reload_spot(int what, float out[3]); }
 // SH3 Quest VR (0.1.6): a holster's place (sh3vr_combat.cpp), for "lh_at_holster N" / "rh_at_holster N".
 namespace sh3q { bool sim_holster_spot(int n, float out[3]); }
-namespace sh3q { void sim_grip_spot(int v); }
+namespace sh3q { void sim_grip_spot(int v); void sim_third_person(bool on); }
 namespace sh3q { void sim_weapon_adjust(int k, int n); void sim_weapon_adjust_reset(bool all); }
 // SH3 Quest VR (0.1.9): how long a scene of the game's has played (sh3vr.cpp), for QUEST_SIM_SKIP_SCENES.
 namespace sh3q { int sim_scene_frames(); }
@@ -393,6 +393,16 @@ public:
         }
         // SH3 (0.1.7), "grip_spot N": the VR menu's "Two-hand grip spot" set to N when the script changes it (1 Adjust,
         // 2 reset the weapon in the hand, 3 reset every weapon): the per-weapon spot checked on the rig.
+        // SH3 (session 42, owner 204): "third_person 1" / "third_person 0" (sh3vr.cpp sim_third_person): the game's
+        // camera and its own pose of her, after the script has aligned in first person.
+        {
+            static int last_third = 0;
+            const int tp = (int)number("third_person");
+            if (tp != last_third) {
+                last_third = tp;
+                sh3q::sim_third_person(tp != 0);
+            }
+        }
         {
             static int last_spot = 0;
             const int gs = (int)number("grip_spot");
@@ -622,6 +632,77 @@ public:
         }
     }
 
+
+    // 0.1.12 (owner 207's brief, section 9) the grip debug view: the marks for this frame's pictures (stamp_marks),
+    // their count logged as it changes.
+    void show_debug(const DebugMark* marks, int n) override {
+        m_marks.assign(marks, marks + std::max(0, n));
+        if (n != m_marks_told) {
+            m_marks_told = n;
+            char line[120];
+            std::snprintf(line, sizeof line, "[sim] grip debug view: %d marks", n);
+            m_log(1, line);
+        }
+    }
+
+    // A tracking-space point in eye `eye`'s picture (pixels, its first row the bottom), as stamp_crosshair; false:
+    // behind the eye.
+    bool project(int eye, int width, int height, Vec3 p, float& x, float& y) const {
+        const Pose& e = m_drawn_set ? m_drawn_eye[eye] : m_frame_eye[eye];
+        const float* fov = m_drawn_set ? m_drawn_fov[eye] : m_frame_fov[eye];
+        const Vec3 local = rotate(conjugate(e.orientation), p - e.position);
+        if (local.z > -0.01f) {
+            return false;
+        }
+        const float tl = std::tan(fov[0]), tr = std::tan(fov[1]), tu = std::tan(fov[2]), td = std::tan(fov[3]);
+        x = (local.x / -local.z - tl) / (tr - tl) * static_cast<float>(width);
+        y = (local.y / -local.z - td) / (tu - td) * static_cast<float>(height);
+        return std::isfinite(x) && std::isfinite(y);
+    }
+
+    // The marks over eye `eye`'s picture: a dot 5 pixels across, a line 2 wide, over everything (opaque).
+    void stamp_marks(int eye, std::vector<unsigned char>& pixels, int width, int height) {
+        auto put = [&](int x, int y, const std::uint8_t* rgb) {
+            if (x < 0 || y < 0 || x >= width || y >= height) {
+                return;
+            }
+            unsigned char* d = pixels.data() + (static_cast<std::size_t>(y) * width + x) * 4;
+            d[0] = rgb[0], d[1] = rgb[1], d[2] = rgb[2];
+        };
+        for (const DebugMark& m : m_marks) {
+            float x0 = 0, y0 = 0;
+            if (!project(eye, width, height, m.a, x0, y0)) {
+                continue;
+            }
+            if (!m.line) {
+                for (int dy = -2; dy <= 2; ++dy) {
+                    for (int dx = -2; dx <= 2; ++dx) {
+                        if (dx * dx + dy * dy <= 5) {
+                            put(static_cast<int>(std::lround(x0)) + dx, static_cast<int>(std::lround(y0)) + dy, m.rgb);
+                        }
+                    }
+                }
+                continue;
+            }
+            float x1 = 0, y1 = 0;
+            if (!project(eye, width, height, m.b, x1, y1)) {
+                continue;
+            }
+            const float span = std::max(std::fabs(x1 - x0), std::fabs(y1 - y0));
+            if (span > 4.0f * static_cast<float>(width + height)) {
+                continue;
+            }
+            const int steps = std::max(1, static_cast<int>(std::ceil(span)));
+            for (int i = 0; i <= steps; ++i) {
+                const float t = static_cast<float>(i) / static_cast<float>(steps);
+                const int x = static_cast<int>(std::lround(x0 + (x1 - x0) * t));
+                const int y = static_cast<int>(std::lround(y0 + (y1 - y0) * t));
+                put(x, y, m.rgb);
+                put(x + 1, y, m.rgb);
+                put(x, y + 1, m.rgb);
+            }
+        }
+    }
 
     // LIST 49 the health bar on her wrist: logged as it comes and goes and every 2 s while shown, laid on the eyes'
     // pictures as the headset would show it (stamp_wrist).
@@ -873,6 +954,9 @@ private:
         if (m_hold.shown && m_hold.alpha > 0.01f && (target == kTargetLeftEye || target == kTargetRightEye)) {
             stamp_hold(target == kTargetLeftEye ? 0 : 1, pixels, m_width[target], m_height[target]);
         }
+        if (!m_marks.empty() && (target == kTargetLeftEye || target == kTargetRightEye)) {
+            stamp_marks(target == kTargetLeftEye ? 0 : 1, pixels, m_width[target], m_height[target]);
+        }
         write_png(path, pixels, m_width[target], m_height[target], alpha);
     }
 
@@ -907,6 +991,9 @@ private:
             }
             if (panel.visible) {
                 stamp_panel(eye, pixels, m_width[target], m_height[target], panel, hud);
+            }
+            if (!m_marks.empty()) {
+                stamp_marks(eye, pixels, m_width[target], m_height[target]);
             }
             write_png(base + (eye == 0 ? "-headset-left.png" : "-headset-right.png"), pixels, m_width[target],
                       m_height[target], false);
@@ -996,6 +1083,8 @@ private:
     // 0.1.3 the gun's crosshair (show_crosshair) and the views the pictures were drawn with (stamp_crosshair)
     CrosshairLayer m_cross;
     long m_cross_logged = -1000;
+    std::vector<DebugMark> m_marks;  // 0.1.12 the grip debug view (show_debug, stamp_marks)
+    int m_marks_told = 0;
     WristLayer m_wrist;  // LIST 49 (show_wrist, stamp_wrist)
     long m_wrist_logged = -1000;
     HoldLayer m_hold;  // 0.1.7 the break-free bar (show_hold, stamp_hold)

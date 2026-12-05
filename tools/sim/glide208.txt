@@ -1,0 +1,45 @@
+# SH3 Quest VR, the PC rig (session 44, owner 208: a player on 0.1.9: "When I fired my pistol multiple times rapid
+# fire, suddenly I began to glide forward in any direction I aimed in, could not open or interact with any doors, and
+# none of the enemies appeared to notice me"; their log, run_2026-11-28_18-12-03.txt: rapid fire at two monsters while
+# walking, stomps on them, then 60 s with nothing used and the game quit from its menu). The handgun in the park's open
+# start: walking forward with the stick held while the trigger is pulled and let go every 20 frames (rapid fire), then
+# running (the Sprint toggle) and firing, then the stick let go, then walking again and the action button: her action
+# and movement must come back to the walk's and stand's after the shots (SH3_STATE_LOG, SH3_WALK_LOG).
+# Run with QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60
+# SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return" SH3_GIVE="10:10,15:20" SH3_EQUIP=1 SH3_STATE_LOG=1
+# SH3_WALK_LOG=10
+7318 shot g07318-start
+7330 left_y 1
+7340 right_trigger 1
+7346 right_trigger 0
+7360 right_trigger 1
+7366 right_trigger 0
+7380 right_trigger 1
+7386 right_trigger 0
+7400 right_trigger 1
+7406 right_trigger 0
+7420 right_trigger 1
+7426 right_trigger 0
+7440 right_trigger 1
+7446 right_trigger 0
+7450 shot g07450-walk-fire
+7460 left_click 1
+7462 left_click 0
+7470 right_trigger 1
+7476 right_trigger 0
+7490 right_trigger 1
+7496 right_trigger 0
+7510 right_trigger 1
+7516 right_trigger 0
+7530 right_trigger 1
+7536 right_trigger 0
+7540 shot g07540-run-fire
+7560 left_y 0
+7600 shot g07600-stand
+7620 left_y 1
+7680 shot g07680-walk-after
+7700 left_y 0
+7720 a 1
+7724 a 0
+7760 shot g07760-stand-after
+7780 quit 0

@@ -1,0 +1,28 @@
+# SH3 Quest VR, the PC rig (session 51, 0.1.12: a Quest 3 player's "weird distortion" with Smoother frames on, near
+# walls). Run with "space_warp = 1" in sh3vr.ini and QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60
+# SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return" SH3_STEER_TO="-14500,21000;-13700,22500;-13406,23244".
+# door275.txt's walk to stage 2's entrance, then the head turned at 60 degrees a second beside its walls and door frame,
+# and the stick's smooth turn and a walk away beside them. Each picture's -motion.png: the walls and the door frame
+# within a metre moving with the rest of the room (no still band about a metre out, 0.1.11's distortion), her hands and
+# the weapon in them still (gray); the "[sim] motion" lines: 0% for the head's own turn (the headset's to make), well
+# over 0% for the stick's turn and the walk, "most" without outliers.
+7740 left_y 1
+8100 left_y 0
+8105 shot a08105-still
+8110 head_yaw_rate 60
+8130 shot a08130-turning
+8150 shot a08150-turning
+8170 head_yaw_rate -60
+8200 shot a08200-turning-back
+8230 head_yaw_rate 0
+# (build 354: vr1044's walk back from the door, left_y -1, did not move her, so it read no motion: the head's own turn
+# above is the headset's to make, 0% as appsw.txt's a07570-head; here the stick's smooth turn and a walk away)
+8240 right_x 1
+8255 shot a08255-stick-turning
+8270 shot a08270-stick-turning
+8300 right_x 0
+8310 left_y 1
+8330 shot a08330-walking
+8350 shot a08350-walking
+8370 left_y 0
+8390 quit 0

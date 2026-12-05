@@ -12,6 +12,7 @@ Steam006: the Silent Hill 3 PC Fix.
 The Khronos Group: OpenXR and OpenGL ES.
 SDL: SDL2.
 Dominic Szablewski: pl_mpeg, the movies' decoder (MIT).
+Mathias Parger: VRArmIK, Heather's arm since 0.1.12: her elbow and collar as VRArmIK places them, ported (MIT).
 Our Ratchet & Clank and Jak and Daxter Quest VR ports: the headset layer and this launcher.
 
 Silent Hill 3 is (c) Konami. Unofficial fan project: no game files are included; it runs your own copy of the PC game.

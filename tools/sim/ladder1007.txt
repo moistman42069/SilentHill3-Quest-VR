@@ -1,0 +1,19 @@
+# SH3 Quest VR, the PC rig (session 51, 0.1.12; a player's 0.1.11 report: the ladder by the coat hook "you end up
+# glitching into it, which forces you to quit the game"; their log: event 108, her gesture with request 9, never over).
+# The rig reaches no ladder, so the game is asked for the ladder's own gesture (0x496240(9), as event 108 asked it) in
+# the park, and the stick is pushed forward, then back: the stick must reach the game while she is on it (sh3vr.h
+# ladder; build 351 and before fed it 0). Run with QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60
+# SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return" SH3_STATE_LOG=1 SH3_GESTURE_TEST="7450:9,7900:0".
+# Expect in the log: "on a ladder (her gesture, request 9 ...): the stick goes to the game", the hint "On a ladder: push
+# the left stick forward ..." (it shows once: sh3quest_tips.ini), and "off the ladder after N frames (the game's stick y
+# reached -1.00 up, 1.00 down)" (the stick's y as the game read it: up below -0.4 climbs, down above 0.4).
+7420 shot l07420-before
+7500 left_y 1
+7560 shot l07560-up
+7620 left_y 0
+7660 left_y -1
+7720 shot l07720-down
+7780 left_y 0
+7820 shot l07820-still
+7990 shot l07990-after
+8050 quit 0

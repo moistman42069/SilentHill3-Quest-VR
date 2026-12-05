@@ -76,7 +76,8 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
       her (melee: 900% ...)"), never the game's bare 30.
 - [ ] 0.1.7 (session 28, the rig's vr332/vr336): raise both hands before your face, the controllers pointing ahead,
       then look 45 degrees left and right and turn your wrists: her elbows hang below the hands, never come up into
-      your eyes (no faded forearm before the view); sh3.log "her left elbow kept clear of the eyes" says when it acted.
+      your eyes (no faded forearm before the view); sh3.log "her left forearm kept clear of the eyes" (0.1.12's arm;
+      0.1.7 to 0.1.11: "her left elbow kept clear of the eyes") says when it acted.
 - [ ] 0.1.7 press A where nothing is: sh3.log "the action button (pass 0) found nothing along her facing ... nor where
       the player looks", with the ways and places it tried.
 - [ ] 0.1.7 (owner 140: knife stabs spammed left her "only walking", monsters not attacking): walk into the hall's
@@ -212,9 +213,9 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
       other hand still cups the first, nothing of it through the first (on the rig at 1 cm, vr679/vr680, clean; at
       3 cm the grip goes into her hand and the other thumb through the back of the first, vr676: the player's own
       choice, said in the notes).
-- [ ] 0.1.11 the flamethrower like a pistol: her hand on the grip behind the tank, upright (not turned over), the
-      thumb up the back of the frame, her forearm under the gun and clear of it, the other hand on the front as on
-      0.1.10; aim it and look along it, then from below. Left-handed the same.
+- [ ] 0.1.11 the flamethrower's grip: her hand on the grip behind the tank, upright (not turned over), the
+      thumb up the back of the frame, her forearm under the gun and clear of it (the other hand: see 0.1.12's stances
+      below); aim it and look along it, then from below. Left-handed the same.
 - [ ] 0.1.11 the left-handed beam saber with both hands: her right hand on the hilt below the left, the hilt's end
       out beyond her hand, her right forearm across from the side and more than 2 cm off it, never in it; raise it
       and look down along it, then hold it a while (her arms settle into the game's other stance).
@@ -232,6 +233,93 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
       flinches from a hit. Over about 3 s: "let go after N frames", the weapon left in its holster, everything usable.
       An event of the game's held 20 s logs "the game's event step N held 20 s (...)": if the action button or the
       menus ever stop working, save a report.
+- [ ] 0.1.12 her arms (owners 199-202 and 214-217, the players' videos): VRArmIK's arm (its collar and elbow), with
+      her wrist as a joint with a range: where VRArmIK's elbow strains her wrist, her elbow goes round to where it is
+      least strained against a real wrist's range (80 degrees toward the palm, 70 back, 20 toward the thumb, 30 toward
+      the little finger; her forearm's twist 80 each way), a place within those ranges always before one past them,
+      and the elbow's swing from VRArmIK's place weighed too; a swing round takes the way that keeps her arm out of
+      your eyes, off her trunk and under her shoulder (sh3.log "her right elbow swung N degrees round the longer way,
+      clear of the eyes, her trunk and over her shoulder" when it is the longer way). The handgun rolled left
+      about 90 degrees, tipped down 40, turned right 45, close in and turned left 40, and in one hand at arm's
+      length: look at her wrist from her eyes and from the side: the back of her hand not bent
+      hard at the wrist, no skin pulled flat across it; her elbow where an arm puts it, never up by your face with the
+      hand low; her forearm not across your eyes as the gun comes in close (sh3.log "VR check: ... her forearm before
+      the eyes in 0 hand-frames ..., her elbow raised over her shoulder in 0"). Held high (a melee weapon raised over
+      your shoulder), her elbow may rise with the hand, as an arm does; tipped down 40 at chest height it rises toward
+      her shoulder's height (never over it), her forearm along the gun, where an arm hanging lower would twist her
+      forearm past its range. Tipped well up (45 and 80 degrees) her wrist still bends as a real one does: sh3.log
+      "past its range on the least strained elbow" there. Move
+      slowly through the poses: her elbow glides, never jumps; with your hand still it stays still, and when a monster's
+      hit turns her body, her arm follows without flipping. Left-handed the same with every weapon. sh3.log every 3600
+      frames "VR check: frame N: her arms over N frames: not finite in 0, a bone's length off in 0 ..., a jump in 0
+      ...; ... the hand off its place in 0 ..., the elbow moved in 0 ..."; tools/ik_check.py reads them from the report.
+- [ ] 0.1.12 the second hand turned on its grip (owners 216-217): on every two-handed weapon, move the gun about with
+      both hands on it: the second hand turns round the handle or the pump and slants across its palm a little as a
+      hand takes hold, its wrist easy, all its fingers still closed round the grip (none standing open), and the hand
+      never leaves the grip; it turns smoothly, not in a snap. sh3.log "the left hand turned on its grip N degrees round
+      the handle, N across the palm" (up to 40 lines a weapon) and, once, "a handle may slant N degrees across its
+      palm".
+- [ ] 0.1.12 "Grip debug lines" (owner 217; VR menu, Hands and weapons; off to start): turned on, lines over the picture
+      in both eyes, at the right depth: the controllers, the weapon's frame and its grip points, the hands' targets,
+      each arm as solved (upper arm yellow, forearm orange), the elbow's circle (grey) with VRArmIK's place (blue) and,
+      where the wrist's limit moved it, a dot (cyan with her wrist within its range there, magenta past it), and past
+      each wrist a short line green, yellow or red by its range. Turned off, none.
+- [ ] 0.1.12 no stretched arms: reach as far as you can, then further: her arm never longer than her own, her collar
+      lifting and reaching a little, then her hand staying at the end of her arm, the gun with it (sh3.log "past her
+      arm's reach (her hand stays on the arm ...").
+- [ ] 0.1.12 the thumb round the grip (owners 202-203): the handgun, the shotgun, the submachine gun, the flamethrower
+      and the stun gun, each from her eyes, from below and from both sides: her thumb round the grip, resting on it or
+      on her middle finger, never in either, not straight along the frame. Left-handed the same.
+- [ ] 0.1.12 the second hand's fingers (owner 201's video): the handgun with both hands, from below and both sides:
+      the second hand's ring and little fingers closed round, resting on the first hand or the grip, none standing
+      off straight, none through anything. The submachine gun, the shotgun, the flamethrower and the melee weapons'
+      second hands the same.
+- [ ] 0.1.12 a weapon's first draw (sessions 56-57): with sh3quest_shapes.bin and sh3quest_grips.bin deleted from the
+      game's folder, draw each weapon for the first time: her hand opens as you hold yours, the weapon shows a moment
+      later (a tenth to two fifths of a second on the PC rig, never over a second and a half), and her fingers and
+      thumb close round the weapon itself, none in it, from the first frame it shows. sh3.log: "own shape: N faces from its M draws in the hand" and "shapes kept for the next game". In the
+      next game each weapon shows at once, her hand round it.
+- [ ] 0.1.12 the second hand taking hold (sessions 56-57): on each two-handed weapon, bring your other hand onto the
+      second grip slowly, then quickly, then from past her reach: her fingers and thumb go onto the grip and close,
+      never sweeping through the weapon on the way; letting go, her thumb never sinks further in. Draw the submachine
+      gun from the holster with your other hand still gripping where the shotgun's pump was: the second grip is taken
+      a moment later, her palm out of the gun. Each gun: her trigger finger is on the trigger as the gun comes into
+      her hand. sh3.log: "second grip taken at once", "thumb onto the grip at once with its hand", "second grip not
+      taken in its first 8 frames in her main hand".
+- [ ] 0.1.12 the game's own two-handed stances (owners 204-205): the flamethrower from the hip, the other hand under
+      its body just ahead of the tank, fingers round the tank's front (no longer at the nozzle's end); the shotgun's
+      other hand on the pump's rear half, going with the pump as you rack it. Compare in third person (the game's
+      own stance): both hands where the game puts them. The submachine gun, the handgun and the melee weapons as on
+      0.1.11. Left-handed the same.
+- [ ] 0.1.12 hands coming together: with a two-handed gun, cross your arms slowly and bring one hand onto the other:
+      the gun turns smoothly, no snap at about 8 cm apart.
+- [ ] 0.1.12 no lock after a stomp (owners 208-210, a player's logs): down a monster, then with the stick held forward
+      and Sprint on press A by it (the stomp), several times, still holding the stick: after each stomp she walks on;
+      doors and the action button work after, monsters notice her, and aiming the gun around never glides her. Rapid
+      fire walking and running the same. sh3.log: no "has lasted N s of play" line; if one shows (with "cleared"),
+      please save a report.
+- [ ] 0.1.12 footsteps in both ears (owner 211, a player: only the left ear): Spatial sound on, in headphones or the
+      headset's speakers: walk, run and turn on the spot: her footsteps in both ears alike, never in one only; a
+      monster or a sound off to one side still from that side, a sound behind you softer.
+- [ ] 0.1.12 ladders (owner 220, a player's report and log: stuck on the ladder by the coat hook): in first person, use
+      a ladder with A, then push the left stick forward: she climbs up; pull it back: she climbs down; let go: she
+      stops. The hint "On a ladder: push the left stick forward ..." shows the first time. Third person the same.
+      sh3.log: "on a ladder (her gesture, request 9 ...)" and "off the ladder after N frames (the game's stick y
+      reached -1.00 up ...)". An item's pick-up and the reload with the stick held still end as before.
+- [ ] 0.1.12 Smoother frames by walls (owner 220, a Quest 3 player: "weird distortion" with it on): turn Smoother
+      frames on, walk and smooth-turn along a wall, a door frame and past crates close by: no warped seam about a metre
+      out, the near wall moving with the rest of the world; Heather's arms, the gun and the flashlight in her hand
+      steady, not smeared. sh3.log: "her own pixels told by their stencil mark". Look at the floor straight ahead at
+      render scale 1.5 for white specks; if any, a clip and the report.
+- [ ] 0.1.12 the flashlight's storeroom (owner 220, a player: things flat, objects vanishing up close): with the lights
+      switched off, walk up to the boxes in the corner in first person: the flashlight and its light seen all the way
+      in, taken with A or by hand. sh3.log: the "the game's effects in first person over N frames" lines from that
+      room (drawn whole, faded at the edge, left out) tell whether the game's glows are the cause; save a report there
+      either way.
+- [ ] 0.1.12 2D cutscenes (owner 221): in a cutscene click the right stick: a short buzz, the scene flat on the big
+      screen; click again: back as the Cutscenes row has it (Dynamic to start). Options, View, "2D cutscenes" shows the
+      switch as left, in the launcher too. In play the right stick click is the search view as before; both sticks
+      together still recentre, in a scene too. sh3.log: "the right stick clicked in a scene: 2D cutscenes on ...".
 
 ## View and comfort
 - [ ] New Game: the opening movie plays on the big cinema screen in front of you (sharp, 4:3, no stutter), with its

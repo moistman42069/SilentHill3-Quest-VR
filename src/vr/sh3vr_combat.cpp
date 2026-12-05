@@ -5,7 +5,7 @@
 //
 // - Every weapon in the hand: the weapon's skinned draw (its mesh signature, data/chrwp.arc) has its bone palette
 //   moved so its reference bone sits at the hand, with the player's calibration (sh3quest_weapons.ini, the PC mod's
-//   format); hidden while holstered. Extras without a known signature stay in Heather's animated hand.
+//   format); hidden while holstered. Every weapon the game hands out has a profile (profile_of).
 // - Aiming: shots go along the controller (sh3.c sets the game's attack direction from gun_ray), two hands on long
 //   guns aim from the main hand through the other; damage, ammo, reloads and rates of fire stay the game's.
 // - Physical melee: a real swing (speed, path, net travel; the knife easier, as the PC mod) presses the game's own
@@ -20,6 +20,7 @@
 #include "sh3vr_internal.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -90,9 +91,9 @@ int holster_of(int w);
 
 // The game's weapon numbers (the drawn weapon 0x712C656 and the equipped slot 0x712CABF count the same way; checked in
 // the exe 2026-11-24: 0x4711D0 sets the byte from 0x497980's 0x800 + slot): 0 none, 1 handgun, 2 shotgun,
-// 3 submachine gun, 4 knife, 5 steel pipe, 6 katana, 7 maul, 8 stun gun; 9, 10, 13, 14, 17 the extras (no mesh
-// signature known: they stay in Heather's animated hand); 15, 16, 18 the handgun, the submachine gun and 17 in their
-// other mode (0x712CABC bit 2). The PC VR mod's comment "0 handgun .. 3 stun gun" is off by this; its melee 4-7 holds.
+// 3 submachine gun, 4 knife, 5 steel pipe, 6 katana, 7 maul, 8 stun gun; 9, 10, 13, 14, 17 the extras (each with a
+// profile since session 13, profile_of; 11 and 12 none, never handed out); 15, 16, 18 the handgun, the submachine gun
+// and 17 in their other mode (0x712CABC bit 2). The PC VR mod's comment "0 handgun .. 3 stun gun" is off by this; its melee 4-7 holds.
 // kWeapons is in the PC mod's profile order; profile_of() maps a game number to it.
 int profile_of(int w) {
     switch (w) {
@@ -199,6 +200,11 @@ struct Hold {
 //   muzzle's bore at the origin, top -y (y runs down); the receiver x -250 to -140 (y -4 to 20, 2.9 cm wide), the
 //   trigger guard x -240 to -210 under it, the pump x -125 to -20 (y 9 to 27 under the barrel, 3.5 cm wide), the
 //   stock's grip x -300 to -268 down to y 55 (its front edge raked along (0.28, -0.96)), the butt at x -400.
+//   0.1.12 (owner 204: "make them match the normal silent hill 3 two hand grips as much as possible"): the game holds
+//   the pump by its rear half, just ahead of the receiver (her own left fist read at -111.6 11.8 2.9 with the pump
+//   forward, -147.4 racked; vr705's third-person picture, aiming: her fingers round the pump's rear half, her wrist at
+//   its end); the other hand's cup moved from the pump's middle (x -72) 5.7 cm back to x -100, its whole width still
+//   on the pump (x -121 to -79).
 // - Knife, bone 0 (the blade bone 1 posed against it): the handle y -29 to 37 (4.1 x 2.3 cm) along (0.28, 0.955,
 //   0.098), the blade on to its point at (71.4, 101.8, 0.1).
 // - Steel pipe, bone 0: a 4 cm tube 92 cm long along (0.287, 0.954, 0.075) from y -114, its elbow (bone 1) at the top
@@ -212,7 +218,7 @@ const Hold kHolds[kProfiles] = {
     {true, false, 0, {1, 0, 0}, {0, 1, 0}, {39.3f, -8.0f, -13.9f}, {0.210f, 0.978f, 0}, {101.4f, 28.0f, -13.9f}, true,
      {58.0f, -10.0f, -18.0f}, {0.300f, 0.954f, 0}, {0, 0, 1}, 0.80f, 0.74f, -1.0f, {-20.0f, 7.0f, -2.0f}},
     {true, false, 1, {1, 0, 0}, {0, -1, 0}, {-282.0f, 33.0f, 0}, {0.28f, -0.96f, 0}, {0, 0, 0}, true,
-     {-72.0f, 18.0f, 0}, {1, 0, 0}, {0, -1, 0}, 0.80f, 0.70f},
+     {-100.0f, 18.0f, 0}, {1, 0, 0}, {0, -1, 0}, 0.80f, 0.70f},
     {true, false, 0, {1, 0, 0}, {0, 1, 0}, {41.5f, 3.0f, -10.6f}, {0.105f, 0.994f, 0}, {115.6f, 45.0f, -11.9f}, true,
      {95.0f, 32.5f, -14.5f}, {1, 0, 0}, {0, 1, 0}, 0.78f, 0.70f, 0.15f},
     {true, true, 0, {0.451f, 0.891f, -0.051f}, {-0.892f, 0.452f, 0}, {34.9f, -19.8f, -12.1f}, {0.451f, 0.891f, -0.051f},
@@ -236,8 +242,14 @@ const Hold kHolds[kProfiles] = {
     // its floor at y 17 to 23 from x 144 to 172, z -28 to -3), palm up, thumb forward, as the submachine gun's; the
     // game's own left hand (group 38) is taken instead when it lies within 4 cm of it. Session 14 (vr197): its centre
     // at y 3 left the palm 4.7 cm under the body, as the submachine gun's; at y 26 the palm lies under the floor.
+    // 0.1.12 (owner 204: "does heather hold the fucking flamethrower like a pistol in silent hill 3?"; 0.1.11's notes
+    // called it "held like a pistol", its other hand under the nozzle's end): the game fires it from the hip in both
+    // hands, her left hand under the body just ahead of the tank (a PC playthrough, "Silent Hill 3- Secret Weapons" at
+    // 0:14-0:18; the game's own left hand, group 38, read at 112.5 32.4 -20.9, where its submachine gun's lies too: one
+    // stance for both, vr578): the other hand's cup moved 7 cm back to there (with its fitted place's -7.4 along: 112.6),
+    // its palm clear of the tank's front (x 90).
     {true, false, 0, {1, 0, 0}, {0, 1, 0}, {24.4f, -1.1f, -14.3f}, {0.21f, 0.978f, 0}, {231.0f, 26.0f, -20.0f}, true,
-     {155.0f, 26.0f, -18.0f}, {1, 0, 0}, {0, 1, 0}, 0.80f, 0.70f, 0.15f},
+     {120.0f, 26.0f, -18.0f}, {1, 0, 0}, {0, 1, 0}, 0.80f, 0.70f, 0.15f},
 };
 const Hold* hold_of(int w) {
     const int p = profile_of(w);
@@ -401,6 +413,7 @@ struct NativeGrip {
     Vec3 palm;                 // the controller's grip point there (the fist's centre, model units)
     Vec3 last_o, last_ax[3];   // last frame's reading, and how many frames it has held still
     int still = 0;
+    int seeded = 0;  // (session 56) known before it is read: 1 her hand bone itself, 2 kept from an earlier game
 };
 NativeGrip native[kProfiles][2];       // by profile, [kLeft] [kRight]
 int native_shown[2] = {-1, -1};  // this frame: the group shown for each hand (sh3.c's part draw asks)
@@ -452,6 +465,147 @@ const NativeGrip* main_native(int profile) {
     if (grip_fit_mode() == 0 || native_group_of(profile, kRight) < 0 || grip_hand_test() == 0) return nullptr;
     return native[profile][kRight].have ? &native[profile][kRight] : nullptr;
 }
+
+// Session 56 (build 382's vr1235: at each weapon's first draw in a game her palm as drawn lay 1.9 to 14.7 mm in the
+// weapon for 3 to 8 frames, to the very frame the game's own grip was read (capture_native, once the game's hand has
+// held still 8 frames), the weapon at 0.1.7's measured hold till then): a weapon the game holds by its root (its held
+// bone 0: every weapon but the shotgun) is drawn on her right hand bone itself (every reading on the rig: her hand bone
+// at its origin, its axes the weapon's), so its grip is known before it is read; and each grip read is kept in the
+// game's folder (sh3quest_grips.bin) for the next game. Either is read again as the game holds the weapon, and the
+// reading taken (logged where it differs). SH3_SHAPE_FILE=0: none kept or read, as the weapons' shapes.
+bool grips_file_on() {
+    static const bool on = !(std::getenv("SH3_SHAPE_FILE") && std::atoi(std::getenv("SH3_SHAPE_FILE")) == 0);
+    return on;
+}
+constexpr char kGripsMagic[8] = {'S', 'H', '3', 'Q', 'G', 'R', 'P', '1'};
+void save_grips() {
+    if (!grips_file_on()) return;
+    char path[600], tmp[620];
+    std::snprintf(path, sizeof path, "%s/sh3quest_grips.bin", rt_game_dir);
+    std::snprintf(tmp, sizeof tmp, "%s.new", path);
+    int32_t count = 0;
+    for (int p = 0; p < kProfiles; p++)
+        for (int h = 0; h < 2; h++) count += native[p][h].have && native[p][h].seeded != 1 ? 1 : 0;
+    FILE* fp = std::fopen(tmp, "wb");
+    if (!fp) {
+        rt_log("VR native grip: the game's own grips could not be kept for the next game: %s not written", tmp);
+        return;
+    }
+    bool ok = std::fwrite(kGripsMagic, 1, 8, fp) == 8 && std::fwrite(&count, 4, 1, fp) == 1;
+    for (int p = 0; p < kProfiles && ok; p++)
+        for (int h = 0; h < 2 && ok; h++) {
+            const NativeGrip& n = native[p][h];
+            if (!n.have || n.seeded == 1) continue;
+            const int32_t ph[2] = {p, h};
+            const float v[15] = {n.o.x,     n.o.y,     n.o.z,     n.ax[0].x, n.ax[0].y, n.ax[0].z, n.ax[1].x, n.ax[1].y,
+                                 n.ax[1].z, n.ax[2].x, n.ax[2].y, n.ax[2].z, n.palm.x,  n.palm.y,  n.palm.z};
+            ok = std::fwrite(ph, 4, 2, fp) == 2 && std::fwrite(v, 4, 15, fp) == 15;
+        }
+    ok = std::fclose(fp) == 0 && ok;
+    if (ok) {
+        std::remove(path);
+        ok = std::rename(tmp, path) == 0;
+    }
+    if (!ok) {
+        std::remove(tmp);
+        rt_log("VR native grip: the game's own grips could not be kept for the next game: %s not written whole", path);
+        return;
+    }
+    rt_log("VR native grip: frame %d: the game's own grips kept for the next game: %d in %s", rt_frame, (int)count, path);
+}
+void load_grips() {
+    if (!grips_file_on()) return;
+    char path[600];
+    std::snprintf(path, sizeof path, "%s/sh3quest_grips.bin", rt_game_dir);
+    FILE* fp = std::fopen(path, "rb");
+    if (!fp) {
+        rt_log("VR native grip: none kept from an earlier game (%s)", path);
+        return;
+    }
+    char magic[8];
+    int32_t count = 0;
+    bool ok = std::fread(magic, 1, 8, fp) == 8 && std::memcmp(magic, kGripsMagic, 8) == 0 &&
+              std::fread(&count, 4, 1, fp) == 1 && count >= 0 && count <= kProfiles * 2;
+    int32_t ph[kProfiles * 2][2];
+    float v[kProfiles * 2][15];
+    for (int i = 0; i < count && ok; i++) {
+        ok = std::fread(ph[i], 4, 2, fp) == 2 && std::fread(v[i], 4, 15, fp) == 15 && ph[i][0] >= 0 &&
+             ph[i][0] < kProfiles && ph[i][1] >= 0 && ph[i][1] <= 1;
+        for (int k = 0; k < 15 && ok; k++) ok = std::isfinite(v[i][k]);
+        for (int a = 0; a < 3 && ok; a++)
+            ok = std::fabs(std::sqrt(v[i][3 + a * 3] * v[i][3 + a * 3] + v[i][4 + a * 3] * v[i][4 + a * 3] +
+                                     v[i][5 + a * 3] * v[i][5 + a * 3]) - 1.0f) < 0.001f;
+        for (int j = 0; j < i && ok; j++) ok = ph[j][0] != ph[i][0] || ph[j][1] != ph[i][1];
+    }
+    std::fclose(fp);
+    if (!ok) {
+        rt_log("VR native grip: the grips kept in %s could not be read (cut short or another file): each read as before",
+               path);
+        return;
+    }
+    static const char* const kSide[2] = {"left", "right"};
+    for (int i = 0; i < count; i++) {
+        NativeGrip& n = native[ph[i][0]][ph[i][1]];
+        n.o = Vec3{v[i][0], v[i][1], v[i][2]};
+        for (int a = 0; a < 3; a++) n.ax[a] = Vec3{v[i][3 + a * 3], v[i][4 + a * 3], v[i][5 + a * 3]};
+        n.palm = Vec3{v[i][12], v[i][13], v[i][14]};
+        n.have = true, n.seeded = 2, n.still = 0;
+        rt_log("VR native grip: %s, %s hand: kept from an earlier game (the fist's centre at %.1f %.1f %.1f), read again "
+               "as the game holds it", kWeapons[ph[i][0]].name, kSide[ph[i][1]], n.palm.x, n.palm.y, n.palm.z);
+    }
+}
+// The weapons the game holds by a bone of their own, not their root: where its right hand bone lies in that bone (its
+// origin, model units, and its first two axes; every reading on the rig the same, vr1235 to vr1238). Session 56 (vr1237,
+// a first game: the shotgun, held by its bone 1, drawn 3 frames at 0.1.7's measured hold before its grip was read, her
+// palm 11.6 mm in it). Read again as the game holds it, as every grip known before it is read.
+struct KnownGrip {
+    int profile, bone;
+    float o[3], ax0[3], ax1[3];
+};
+const KnownGrip kKnownGrips[] = {
+    {1, 1, {-290.947266f, 12.985352f, -25.753906f}, {0.918197f, 0.356984f, 0.171687f}, {0.354059f, -0.933968f, 0.048433f}},
+    // (the shotgun; vr1277)
+};
+// (each frame, from place_weapon, till done: the kept grips read once, then every weapon held by its root given her
+// right hand bone's grip once her hand's model is read, and those in kKnownGrips theirs)
+void seed_natives() {
+    static bool loaded = false, ruled = false;
+    if (!loaded) loaded = true, load_grips();
+    if (ruled || grip_hand_test() == 0) return;
+    Vec3 a0[3], o0;
+    if (!ik_hand_bone_for_pose(kRight, Pose{}, a0, o0)) return;
+    ruled = true;
+    const Vec3 l = Vec3{dot(o0 * -1.0f, a0[0]), dot(o0 * -1.0f, a0[1]), dot(o0 * -1.0f, a0[2])} * kUnitsPerMetre;
+    int n = 0, nk = 0;
+    for (int p = 0; p < kProfiles; p++) {
+        NativeGrip& g = native[p][kRight];
+        const Hold& hd = kHolds[p];
+        // (as capture_native takes one: the fist within 8 cm of the measured one on a gun, 12 on the rest)
+        const float limit = (kWeapons[p].kind == kGun ? 0.08f : 0.12f) * kUnitsPerMetre;
+        if (g.have || kNativeGroup[p].right < 0 || !hd.known) continue;
+        Vec3 o{}, ax[3] = {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}};
+        if (hd.bone != 0) {
+            const KnownGrip* k = nullptr;
+            for (const KnownGrip& kg : kKnownGrips)
+                if (kg.profile == p && kg.bone == hd.bone) k = &kg;
+            if (!k) continue;
+            o = Vec3{k->o[0], k->o[1], k->o[2]};
+            ax[0] = normalized(Vec3{k->ax0[0], k->ax0[1], k->ax0[2]});
+            ax[2] = normalized(cross(ax[0], Vec3{k->ax1[0], k->ax1[1], k->ax1[2]}));
+            ax[1] = cross(ax[2], ax[0]);
+        }
+        const Vec3 palm = o + ax[0] * l.x + ax[1] * l.y + ax[2] * l.z;
+        if (length(palm - hd.palm) > limit) continue;
+        g.o = o;
+        for (int a = 0; a < 3; a++) g.ax[a] = ax[a];
+        g.palm = palm;
+        g.have = true, g.seeded = 1, g.still = 0;
+        (hd.bone != 0 ? nk : n)++;
+    }
+    rt_log("VR native grip: %d weapons held by their root on her right hand bone and %d by a bone of their own where the "
+           "game holds them (kKnownGrips), their grips known before they are read (the fist's centre at %.1f %.1f %.1f "
+           "in her hand bone)", n, nk, l.x, l.y, l.z);
+}
 // The second hand moved by the hold's second_nudge, which is set for the main hand at the game's own place (its fist
 // there lies about 3 cm behind the measured hold's; mirrored for a left-handed player, main_native).
 Vec3 second_nudge(int profile) {
@@ -482,6 +636,11 @@ Vec3 second_nudge(int profile) {
 struct GripPlace {
     Vec3 shift;
     float pitch = 0, roll = 0;
+    // Session 54 (owner 232; vr1153: the other hands' wrists past their range, the flamethrower's 297%, the handgun's
+    // 248%, bent to the side; a turn about the weapon's right and about the grip's line never turns a hand about its own
+    // palm, the way a wrist bends to the side): the other hand's turn across its palm, first, about the hold's palm
+    // (degrees; place_turn). The main hands' 0.
+    float yaw = 0;
 };
 // By profile: the main hand from the game's own place (once read; mirrored for a left-handed player); the weapons held in
 // the fist keep 0.1.7's place along their handle (main_fit). 0.1.10 (owner 172: the guns' grips through her palm):
@@ -549,16 +708,44 @@ struct GripPlace {
 // grip's lower left, 3.6 mm off her main hand. (0.1.10's: {{16.3, -6.3, 12.5}, -2, -8}, both hands; other hand
 // {{-12.1, -14.1, -5.3}, -32, -24}, left-handed {{-7.1, -12.2, -3.5}, -32, -28}; build 327's {{-18.2, -12.6, -14.8},
 // -32, -24}, left-handed {{-13.2, -10.7, -13.0}, -32, -28}.)
+// 0.1.12 (session 54, owner 232: every wrist within its range): the grip pose lays her hand's along axis on the grip's
+// -Y, square to the handle, where a real hand on a handle points along the controller's aim ray (about 30 degrees
+// above it on the Quest); hands placed near -Y bent 60 to 87 degrees toward the little finger at every elbow place
+// (vr1144: 109 of 212 hands past range in pics383). The shotgun's, stun gun's and knife's main hands turned toward the
+// aim about the grip's right (vr1153/vr1154: the shotgun 180% of its range to 97, the stun gun 170 to 73, the knife 87;
+// the stun gun at 30 took her forearm 6.7 mm into it in one two-hand pose, vr1158, so 24: vr1160, 82%, 7.6 mm off);
+// the maul's and beam saber's refitted with her wrist weighed as her arm will draw it (vr1155, SH3_FIT_STRAIN: the
+// maul 125% to 71-94 and its other hand 110 to 80, the beam saber 63 and 54, the hands 6.7 mm apart). The steel pipe's
+// and katana's kept (vr1155's refits drew the pipe at 100%, 74 here, and the katana's other hand at 210%). Session 55:
+// the shotgun's 30 put her hand 13.4 mm into the receiver and her trigger finger off the trigger in every pull (vr1209,
+// read by her hand's clearance, not her wrist alone); turned 4 to 24 in one run (vr1211) her hand stays clear only to 8
+// (0.1 mm at rest, 1.5 to 1.7 into the trigger guard at the pulls as every gun's index, the trigger finger on the
+// trigger in all 8, her wrist 141 to 160% against 180 at 0; 12 read 1.3 in at rest, 16 6.7, 20 7.9). There her thumb
+// rests along the side of the grip, 1.1 mm clear (no wrap clear: its root in the stock or closing past it); moved
+// across 2 to 10 units as the handgun's (vr1216/vr1217) her hand went 7.9 to 12.8 mm into the stock, so it stays. (Before:
+// shotgun {{4.4, 1.3, 2.5}, -16, -16}, stun gun {{19.5, -9.2, 9.5}, 0, 0}, knife {{10.7, -3.7, 3.7}, 8, -8}, maul
+// {{-2.4, 0.5, 2.5}, -4, -4}, beam saber {{5.0, -1.8, 0.5}, -20, 32}.)
+// The handgun's (owner 228: "the thumb on pistol still sticking out and not wrapping around it"): at session 40's
+// place her thumb's root lay inside the grip, so no wrap was clear and it lay along the frame 14.8 mm into the gun,
+// its tip out at the top left of the grip from her eyes (vr1158). 5 units across toward the right panel (vr1164, five
+// places tried in one run: 3 units across and three steps toward vr1146's place riding up the frame kept the root
+// in) her thumb closes round the back of the grip (0.88 across her palm, its skin 0.6 mm off the gun), nothing sticks
+// out from her eyes or the gun's left, the hand covers the grip from behind and the right as before, her index on
+// the trigger, her other hand 4.9 mm off her main hand. (Session 40's: {{10.2, -4.8, 3.0}, -1, -4}.) There, in every
+// trigger pull, her thumb fell back along the frame, 2.3 mm into the gun (vr1166); 2 more across (vr1168/vr1169: 7 to
+// 12 tried) it stays round the grip through the pull left-handed, her forearm 21 mm off the gun, her other hand 5.7 mm
+// off her main hand, the wrists as at 8; 12 lays it along the frame again. (With thumb_wrap reading her trigger finger
+// fully pulled, sh3vr_body.cpp session 54, the wrap holds through the pull right-handed too.)
 GripPlace fit_main[kProfiles] = {
-    {{10.2f, -4.8f, 3.0f}, -1.0f, -4.0f},      // handgun (session 40, vr651 p0: onto the back strap; see above)
-    {{4.4f, 1.3f, 2.5f}, -16.0f, -16.0f},      // shotgun (vr526: 5.98, index 13 down; 0.2 mm)
+    {{10.2f, -4.8f, 10.0f}, -1.0f, -4.0f},     // handgun (session 40's, 7 across: the thumb round the grip, vr1169)
+    {{4.4f, 1.3f, 2.5f}, -8.0f, -16.0f},       // shotgun (vr526's, turned 8 toward the aim: vr1211, clear; 141-160%)
     {{21.8f, -0.7f, 9.4f}, -8.0f, -4.0f},      // submachine gun (vr526: 5.79, index 2 up; 0.3 mm)
-    {{19.5f, -9.2f, 9.5f}, 0.0f, 0.0f},        // stun gun (vr583, the game's turn: 5.02; its swing 0)
-    {{10.7f, -3.7f, 3.7f}, 8.0f, -8.0f},       // knife (vr576, within 8 of the game's turn: 5.57)
+    {{19.5f, -9.2f, 9.5f}, 24.0f, 0.0f},       // stun gun (vr583's, turned 24 toward the aim: vr1160, 82%)
+    {{10.7f, -3.7f, 3.7f}, 23.0f, -8.0f},      // knife (vr576's, turned 15 toward the aim: vr1154, 87%)
     {{4.9f, -1.8f, 4.5f}, 8.0f, 8.0f},         // steel pipe (vr595, round vr576's, 8 off the game's turn: 5.52; 0.5 mm)
     {{2.2f, -0.5f, -2.1f}, -8.0f, 48.0f},      // katana (0.1.10's, vr526: 6.90; 0.3 mm; see above)
-    {{-2.4f, 0.5f, 2.5f}, -4.0f, -4.0f},       // maul (vr595, round vr583's at the game's turn: 5.75; 0.5 mm)
-    {{5.0f, -1.8f, 0.5f}, -20.0f, 32.0f},      // beam saber (0.1.10's, vr526: 5.92; 0.2 mm; see above)
+    {{6.2f, -2.1f, 4.5f}, 12.0f, 20.0f},       // maul (vr1155, her wrist weighed: 6.24; 71-94%)
+    {{8.9f, -2.9f, -2.1f}, -12.0f, 64.0f},     // beam saber (vr1155, her wrist weighed: 6.08; 68%)
     {{12.0f, -13.0f, 6.5f}, 16.0f, 24.0f},     // flamethrower (vr586, 24 from the game's turn: 3.73; forearm 24 mm)
 };
 // By profile: the other hand on the second grip (mirrored for a left-handed player), fitted as fit_main with the main
@@ -593,17 +780,41 @@ GripPlace fit_main[kProfiles] = {
 // with its new main hand (vr586/vr587: 0.2 and 0.5 mm, over 1 cm off her main hand). (0.1.10's: steel pipe {{4.0,
 // -8.7, 3.0}, 8, -32}, maul {{-5.6, -15.2, 1.8}, 12, -16}; left-handed steel pipe {{4.0, -8.7, 3.0}, 8, -32}, katana
 // {{-15.0, -15.5, -1.0}, -8, -12}, maul {{-4.0, -15.2, 2.0}, 12, -8}, beam saber {{2.6, 17.8, 0.2}, 0, 36}.)
+// 0.1.12 (owner 204, the game's own two-hand stances; vr708 right-handed, vr709 left-handed, build 331, tilt 60, as
+// played, her whole hand 0.4 mm off): the flamethrower's and shotgun's other hands searched again at their new points
+// (kHolds: the flamethrower's just ahead of the tank, x 120, her fingers closing round the tank's front under the body;
+// the shotgun's on the pump's rear half, x -100: the place before, x -100, had her skin within 0.4 mm of the pump, and
+// the search took x -90.5, a fist round the pump's rear half, 5.3 cm ahead of the game's own fist at -111.6). 0.1.11's:
+// shotgun {{0, 5, 0}, -16, 0} (both hands), flamethrower {{-7.4, -10.6, 0.1}, 8, 24}, left-handed {{-2.8, -7.9, 4.9},
+// 0, 28}, under the nozzle's end.
 GripPlace fit_second[kProfiles] = {
     {{-9.0f, -12.8f, -5.2f}, -40.0f, 0.0f},    // handgun (vr664, with its session-40 main hand: 5.46; 3.6 mm off it)
-    {{0.0f, 5.0f, 0.0f}, -16.0f, 0.0f},        // shotgun (vr526: 5.29; 0.3 mm)
+    {{9.5f, 5.0f, -3.0f}, -16.0f, -8.0f},      // shotgun (vr708, at the pump's rear half, x -100: 5.76; 0.6 mm)
     {{5.0f, -14.0f, 5.0f}, -8.0f, 8.0f},       // submachine gun (vr533, cupped under its front: 5.81; 0.5 mm as played)
     {}, {},                                    // stun gun, knife (one hand)
     {{3.4f, -8.1f, -4.0f}, 12.0f, -40.0f},     // steel pipe (vr595, with its main hand above: 4.63; 0.4 mm as played)
     {{-1.8f, -7.9f, -2.2f}, 0.0f, 32.0f},      // katana (vr526: 5.99; 0.4 mm)
     {{-2.0f, -15.6f, -4.1f}, 4.0f, -24.0f},    // maul (vr595, with its main hand above: 5.87; 0.4 mm as played)
-    {{0.7f, 26.6f, -4.0f}, -16.0f, 20.0f},     // beam saber (vr526: 5.86; 0.4 mm)
-    {{-7.4f, -10.6f, 0.1f}, 8.0f, 24.0f},      // flamethrower (build 292's; with the 0.1.11 main hand, vr586: 0.2 mm)
+    {{2.8f, 0.9f, -2.1f}, -20.0f, 0.0f},       // beam saber (vr1093's, 3 cm down the hilt as played, vr1101; see below)
+    {{0.2f, -6.5f, 5.7f}, -16.0f, 20.0f},      // flamethrower (vr708, just ahead of the tank, x 120: 5.72; 0.5 mm)
 };
+// 0.1.12 (session 52): the finger wraps of session 51 close her main hand's knuckles further round the beam saber's
+// hilt (its ring finger 0.65/0.30/0.01, 0.1.11's 0.45/0.45/0.45), and at vr526's other-hand place {{0.7, 26.6, -4.0},
+// -16, 20} her main hand's ring finger went 26.3 mm into the other hand's palm (vr1091/vr1092, build 358/359; the fit
+// there: -1.00, why 4, finger 1). Fitted again with her main hand as drawn now (vr1093, build 359: SH3_GRIP_FIT=1
+// SH3_FIT_SECOND=1 SH3_FIT_PLAY=1 SH3_FIT_SKIN=0.4): 6.03, every finger round the hilt (curls 0.59 0.57 0.50 0.51, the
+// thumb 0.15), its palm 2.8 mm off the hilt, her whole hand 0.5 mm off it (its ring finger), the hands kept 0.4 mm
+// apart or more, the wrist 45 degrees from the controller's (34 at the place before).
+// 0.1.12 (session 53): as played that place did not hold (vr1094, build 360, the sweep with SH3_TURN_TABLE=1): her
+// main hand 3.1 to 13.8 mm into the other hand in all six two-hand pictures, the other wrist bent 58 to 69 degrees; the
+// fit's hand does not take in her palm's skin as it folds at a wrist bent that far. So the place was moved down the
+// hilt toward its pommel (along -u, u = (0.333, 0.937, 0.109) the hilt's line toward the beam), the same turn, and
+// tried as played (SH3_PLACE, SH3_EQUIP=9: the beam saber in each of pics383's ten picture sets, 60 two-hand pictures;
+// SH3_TURN_TABLE=1): 1 cm (vr1099): the hands 18.2 to 19.8 mm in each other in 54 pictures; 2 cm (vr1100): apart in
+// all 60 (1.4 mm the least), but the other hand 0.6 mm into the hilt in one set; 3 cm (vr1101, this place): apart in
+// all 60 (1.6 mm the least, 2.7 at the beam saber's own set), the other hand never in the hilt (0.4 mm the least by
+// its bones, 0.2 by its skin), its wrist 20 to 42 degrees (33 on average; 0.1.11's 111 at the eyes, vr668), its
+// fingers round the hilt below her main hand and short of the pommel's cap in every view.
 // 0.1.10 (session 38, vr537: the first left-handed pictures of every weapon read with her hand as drawn; vr518's and
 // session 37's vr500 drew the handgun alone, SH3_EQUIP=1): the right-handed places, mirrored, took her left hand
 // 6.7 mm into the katana's handle, 15 into the beam saber's, 9.3 into the flamethrower's grip, 1.6 into the stun gun's,
@@ -642,28 +853,63 @@ GripPlace fit_second[kProfiles] = {
 // hold's, the hilt's end out beyond her hand. Turned 4 or 16 the hands met (33.5 and 0.4 mm into each other), 56 her
 // hand went into the hilt (4.4 mm), the right-handed place's values put the hands 3.6 mm into each other, and 0.1.10's
 // place read -5.1 (owner 183).
+// 0.1.12 (session 54, as fit_main above; the mirrored pitch turns the left hand toward its aim alike): vr1145 drew
+// the left-handed shotgun's main hand at 209% of its range, the stun gun's 179, the knife's 197, the katana's 161, the
+// beam saber's 135 and the maul's 114 (all toward the little finger), each turned toward the aim as the right-handed
+// one (the katana by the beam saber's 24, the maul 12; the knife 15 drew 161%, 24 133%, 30 116%, so 40: vr1165, 85%,
+// its forearm 23 mm off). The handgun's moved across as the right-handed one (its thumb along the frame there too,
+// vr1159; at 7 across round the grip through every pull, vr1168, its forearm 26 mm off). Session 55: those turns put
+// her hand into the weapon (vr1210: the shotgun 13.4 mm, the stun gun 13.0, the katana 11.7, the knife 9.1, the beam
+// saber 5.0, the maul's other hand 12.4), so each was turned in steps (vr1212/vr1213) to the most that keeps both hands
+// clear: the shotgun 8 (0.1 mm at rest, the trigger finger on the trigger, 178-181% against 204; 12 2.7 in), the stun
+// gun 18 (0.3 mm, 96%, its thumb round the grip, her forearm 6.3 mm off; 24 12.9 in), the katana 8 (0.1, the other hand
+// 0.2, 138%; 12 put the other hand 1.2 in), the beam saber 4 (0.0, its bone 0.3, the other hand 0.3, 127%; 8 1.2 in),
+// the knife 15 (vr1159: 0.4, 161%, its index curled round the grip; 18 drew it straight out under the blade, 24 8.9
+// in); turned even 4 the maul's other hand went 11.5 mm into it, so the maul keeps vr596's. (Before: handgun {{10.2, -4.8, 3.0}, -1, -4}, shotgun {{4.4, 1.3, 2.5}, -16, -16}, stun gun {{19.4, -9.4,
+// 6.0}, 0, 0}, knife {{6.9, -2.1, -0.1}, -8, -4}, katana {{4.5, -1.1, -3.7}, 0, 0}, maul {{-2.8, 0.5, 4.5}, -8, 8},
+// beam saber {{10.1, -4.2, 5.6}, -28, 44}.)
+// 0.1.12 (session 59, build 412): the melee weapons left-handed held as the right-handed ones, mirrored, both hands,
+// turned further toward the aim where her wrist needs it. With the arm itself mirrored (sh3vr_ik.cpp twist_mid,
+// hinge_dir) the places above left her main wrist past its range toward the little finger in every pose of the rig's
+// pictures on the knife (152-161%), katana (130-138), beam saber (133-136), maul (126-129), pipe (102-108) and in 10 of
+// 14 on the stun gun (vr1539): each of their hands sat at another angle to the controller than the right-handed one
+// (the katana 8 degrees off it along it against 41 right-handed, the knife 8 against 24). Mirrored (vr1540), each sits
+// as the right-handed one: the stun gun 0 of 14 past (81% at the eyes) and the maul 0 (80%), but the knife 118-127%,
+// katana 110, beam saber 118, pipe 3 at 101: her trunk is the game's right-handed stance, which nothing mirrors, so
+// round her left elbow's circle her wrist eases less (the knife's side bend 44 degrees at the least against the right's
+// 9: vr1541/vr1542, SH3_WL_LOG). Turned further, from where each hand's index finger still closes round the handle and
+// only her palm's hidden overlap (her palm and the blended skin, a rigid shell, as on the guns) is in it: the knife 35
+// (vr1543: 0 of 14 past, 76% at the eyes, its hand 0.3 mm off; 41 put its blended skin 8.3 mm in), the pipe 12 (0 of
+// 14, 92%, 0.1 mm off, its other hand 0.6 in; 16 put the other hand 16.4 in), the beam saber 4 (vr1544: 0 of 14, 94%;
+// its blended skin 16.6 mm in, inside the hilt in every picture; -4 104%), the katana 0 (vr1545, turns -1 to 3 a set:
+// its palm 6.2 mm in at 0, its index curled 0.58; at 1 the index stood straight, 0.25, and from 2 went 10.3 mm into
+// the handle; vr1543's -2 101-102%). The other hands at the right-handed places mirrored with them. (Before: stun gun
+// {{19.4, -9.4, 6.0}, 18, 0}, knife {{6.9, -2.1, -0.1}, 7, -4}, steel pipe {{10.8, -3.4, 2.9}, 8, 4}, katana {{4.5, -1.1,
+// -3.7}, 8, 0}, maul {{-2.8, 0.5, 4.5}, -8, 8}, beam saber {{10.1, -4.2, 5.6}, -24, 44}; other hands: steel pipe
+// {{-12.3, -10.0, -1.2}, 0, -8}, katana {{-20.1, -12.2, -5.8}, -12, -16}, maul {{-2.5, -14.6, -1.3}, 12, -8}, beam saber
+// {{-1.4, 10.5, -1.2}, 4, 8}.)
 GripPlace fit_main_left[kProfiles] = {
-    {{10.2f, -4.8f, 3.0f}, -1.0f, -4.0f},      // handgun (the right-handed place, session 40)
-    {{4.4f, 1.3f, 2.5f}, -16.0f, -16.0f},      // shotgun (the right-handed place; vr537: clear)
+    {{10.2f, -4.8f, 10.0f}, -1.0f, -4.0f},     // handgun (the right-handed place, session 54: vr1168)
+    {{4.4f, 1.3f, 2.5f}, -8.0f, -16.0f},       // shotgun (the right-handed place, turned 8 toward the aim: vr1212)
     {{21.2f, -1.7f, 10.3f}, -4.0f, -8.0f},     // submachine gun (vr540: 6.34; 0.3 mm; its trigger pad 0.5 mm off)
-    {{19.4f, -9.4f, 6.0f}, 0.0f, 0.0f},        // stun gun (vr584, the game's turn: 5.05; its swing 0)
-    {{6.9f, -2.1f, -0.1f}, -8.0f, -4.0f},      // knife (vr577, within 8 of the game's turn: 6.54)
-    {{10.8f, -3.4f, 2.9f}, 8.0f, 4.0f},        // steel pipe (vr577, within 8 of the game's turn: 5.89)
-    {{4.5f, -1.1f, -3.7f}, 0.0f, 0.0f},        // katana (vr584, the game's turn: 6.64)
-    {{-2.8f, 0.5f, 4.5f}, -8.0f, 8.0f},        // maul (vr596, round vr584's at the game's turn: 5.48; 0.5 mm)
-    {{10.1f, -4.2f, 5.6f}, -28.0f, 44.0f},     // beam saber (0.1.10's, vr540: 6.38; 0.3 mm; see above)
+    {{19.5f, -9.2f, 9.5f}, 24.0f, 0.0f},       // stun gun (the right-handed place: vr1540, 81%)
+    {{10.7f, -3.7f, 3.7f}, 35.0f, -8.0f},      // knife (the right-handed place turned 12 more: vr1543, 76%)
+    {{4.9f, -1.8f, 4.5f}, 12.0f, 8.0f},        // steel pipe (the right-handed place turned 4 more: vr1543, 92%)
+    {{2.2f, -0.5f, -2.1f}, 0.0f, 48.0f},       // katana (the right-handed place turned 8 more: vr1545)
+    {{6.2f, -2.1f, 4.5f}, 12.0f, 20.0f},       // maul (the right-handed place: vr1540, 80%)
+    {{8.9f, -2.9f, -2.1f}, 4.0f, 64.0f},       // beam saber (the right-handed place turned 16 more: vr1544, 94%)
     {{10.3f, -18.7f, 4.0f}, 16.0f, 24.0f},     // flamethrower (vr587, 24 from the game's turn: 3.89)
 };
 GripPlace fit_second_left[kProfiles] = {
     {{-13.6f, -4.7f, -5.2f}, -24.0f, -4.0f},   // handgun (vr665, with its session-40 main hand: 4.70; 4.9 mm off it)
-    {{0.0f, 5.0f, 0.0f}, -16.0f, 0.0f},        // shotgun (the right-handed place; vr537: clear)
+    {{10.0f, 5.0f, -3.0f}, -16.0f, -8.0f},     // shotgun (vr709, at the pump's rear half, x -100: 5.77)
     {{5.0f, -14.0f, 5.0f}, -8.0f, 8.0f},       // submachine gun (the right-handed place; vr543: 0.5 mm, cupped)
     {}, {},                                    // stun gun, knife (one hand)
-    {{-12.3f, -10.0f, -1.2f}, 0.0f, -8.0f},    // steel pipe (vr598, with its main hand: 5.02; 0.4 mm as played)
-    {{-20.1f, -12.2f, -5.8f}, -12.0f, -16.0f}, // katana (vr592, round the handle's end: 5.14; 0.5 mm as played)
-    {{-2.5f, -14.6f, -1.3f}, 12.0f, -8.0f},    // maul (vr596, with its main hand above: 5.20; 0.5 mm, 7.6 off her main hand)
-    {{-1.4f, 10.5f, -1.2f}, 4.0f, 8.0f},       // beam saber (session 39, vr605: as played, see above)
-    {{-2.8f, -7.9f, 4.9f}, 0.0f, 28.0f},       // flamethrower (vr540: 5.78; with the 0.1.11 main hand, vr587: 0.5 mm)
+    {{3.4f, -8.1f, -4.0f}, 12.0f, -40.0f},     // steel pipe (the right-handed place: vr1543, 0.6 mm in)
+    {{-1.8f, -7.9f, -2.2f}, 0.0f, 32.0f},      // katana (the right-handed place: vr1545)
+    {{-2.0f, -15.6f, -4.1f}, 4.0f, -24.0f},    // maul (the right-handed place: vr1540)
+    {{2.8f, 0.9f, -2.1f}, -20.0f, 0.0f},       // beam saber (the right-handed place, 3 cm down the hilt: vr1544)
+    {{-7.3f, -5.9f, 1.8f}, -20.0f, 32.0f},     // flamethrower (vr709, just ahead of the tank, x 120: 5.84)
 };
 // Testing: SH3_GRIP_FIT=0 no fitted places (0.1.7's), 1 the search (fit_step) on each weapon drawn, its places taken.
 int grip_fit_mode() {
@@ -693,18 +939,22 @@ void place_env_frame() {
             e = PlaceAt{};
             e.p = -1;
             int used = 0;
-            float x = 0, y = 0, z = 0, pitch = 0, roll = 0;
+            float x = 0, y = 0, z = 0, pitch = 0, roll = 0, yaw = 0;
             const int got = std::sscanf(v, "%3[a-z]:%d:%f,%f,%f,%f,%f%n", e.t, &e.p, &x, &y, &z, &pitch, &roll, &used);
             if (got != 7 || used <= 0) {
-                rt_log("VR: SH3_PLACE: \"%s\" not read (t:p:x,y,z,pitch,roll[@frame])", v);
+                rt_log("VR: SH3_PLACE: \"%s\" not read (t:p:x,y,z,pitch,roll[,yaw][@frame])", v);
                 break;
             }
             v += used;
+            if (*v == ',') {  // (session 54: an other hand's turn across its palm)
+                int u3 = 0;
+                if (std::sscanf(v, ",%f%n", &yaw, &u3) == 1 && u3 > 0) v += u3;
+            }
             if (*v == '@') {
                 int f = 0, u2 = 0;
                 if (std::sscanf(v, "@%d%n", &f, &u2) == 1 && u2 > 0) e.frame = f, v += u2;
             }
-            e.g = GripPlace{{x, y, z}, pitch, roll};
+            e.g = GripPlace{{x, y, z}, pitch, roll, yaw};
             n++;
             while (*v == ';' || *v == ' ') v++;
         }
@@ -720,8 +970,8 @@ void place_env_frame() {
             continue;
         }
         table[e.p] = e.g;
-        rt_log("VR: frame %d: SH3_PLACE: %s[%d] = {{%.1f, %.1f, %.1f}, %.0f, %.0f}", rt_frame, e.t, e.p, e.g.shift.x,
-               e.g.shift.y, e.g.shift.z, e.g.pitch, e.g.roll);
+        rt_log("VR: frame %d: SH3_PLACE: %s[%d] = {{%.1f, %.1f, %.1f}, %.0f, %.0f, %.0f}", rt_frame, e.t, e.p, e.g.shift.x,
+               e.g.shift.y, e.g.shift.z, e.g.pitch, e.g.roll, e.g.yaw);
     }
 }
 // Each gun's trigger: its blade's middle line and half its thickness (model units, the held bone), from the mesh dumps
@@ -860,6 +1110,7 @@ Vec3 frame_dir(const WeaponFrame& f, Vec3 model) { return normalized(rotate(f.tu
 // grip spot (second_offset, "Two-hand grip spot").
 Vec3 second_offset(const WeaponFrame& f);
 // 0.1.8: moved by its fitted place (second_fit; the fit search's candidates by `trial`).
+Vec3 anchor_second_point(const WeaponFrame& f, Vec3 model);  // (session 58: below, with the anchors)
 Vec3 second_natural(const WeaponFrame& f, const GripPlace* trial = nullptr) {
     const NativeGrip* ng = native_of(f.profile, kLeft);
     const Vec3 nudge = second_nudge(f.profile);
@@ -869,10 +1120,13 @@ Vec3 second_natural(const WeaponFrame& f, const GripPlace* trial = nullptr) {
     const GripPlace* g = trial ? trial : second_fit(f.profile);
     // 0.1.11 (owner 194): the handgun's other hand wraps the main fist (kHolds' notes), so where the player moved the
     // handgun in the main hand it keeps to that fist, moved on the weapon as the main hand is; the other weapons' other
-    // hands keep to their own grips on the weapon (the pump, the foregrip, the handle)
-    const Vec3 with_main = !trial && f.profile == 0 && main_fit(f.profile, main_hand()) ? in_hand_shift(f.profile)
-                                                                                         : Vec3{};
-    return mirrored_point(f, f.hold->second_at + nudge + (g ? g->shift : Vec3{}) + with_main);
+    // hands keep to their own grips on the weapon (the pump, the foregrip, the handle). Session 58: its drawn hand too
+    // (second_hand_pose passes its fitted place as `trial`, so the hand as drawn did not keep to the fist; the rig's
+    // search has no move in hand, in_hand_shift)
+    const Vec3 with_main = f.profile == 0 && main_fit(f.profile, main_hand()) ? in_hand_shift(f.profile) : Vec3{};
+    // (session 58: the handgun's other hand goes with her fist from build 392's place to its anchor, turned as her fist
+    // is turned, anchor_second_point; second_hand_pose turns the hand itself with it)
+    return anchor_second_point(f, mirrored_point(f, f.hold->second_at + nudge + (g ? g->shift : Vec3{}) + with_main));
 }
 Vec3 second_point(const WeaponFrame& f);  // (0.1.8: below, after the holds where the hand took hold)
 
@@ -1225,6 +1479,7 @@ bool weapon_draw_now = false;   // the draw being set up is the weapon's
 // it is (its signature, kWeapons' nv/np); the weapon placed for how many frames running (its own shape: once settled).
 int mesh_slot = -1, mesh_sig = -1;
 int placed_frames = 0, placed_weapon = -1;
+double placed_at = 0;  // (session 56: when it was placed, weapon_shape_standin)
 uint32_t skinned_strides[4]{};  // the vertex strides seen on the weapons' skinned draws
 int n_strides = 0;
 float kick = 0;                 // degrees, decaying
@@ -1450,11 +1705,17 @@ int hand_role[2]{};        // 1 the main hand round the weapon's grip, 2 the oth
 // 0.1 s) and off as it lets go (about 0.15 s), so neither the hand nor a two-handed weapon's line (and the main hand
 // round it) jumps (owner, session 13: "be sure two hand grip works/looks smoothly on all guns/weapons").
 float two_w = 0;
+// Session 57: the take went onto the grip at once (took_at_once in the hand's placing), so the hand is on it whole while
+// two_w still eases: its fingers wrap and its thumb's skin is read at once (combat_two_hand_ease). In build 387's vr1291
+// the steel pipe's hand was on its grip from the take's first frame, but its fingers kept the free hand's curls until
+// two_w reached 0.99, the skin round her knuckles 1.9 to 3.8 mm in the pipe for 15 frames.
+bool two_at_once = false;
 // A weapon in both hands held back toward her (tracking, metres) where its second grip lies past her other arm's reach
 // (session 13, vr195: the submachine gun's left hand left at her arm's end beside the receiver, not on its front): eased.
 Vec3 reach_pull;
 bool reach_pulled = false;
 constexpr float kReachPullMax = 0.20f;
+constexpr float kMainEyesNear = 0.30f;  // (session 52: the hold back keeps her main hand this far from her eyes)
 constexpr float kMainReachPullMax = 0.40f;  // (0.1.11, owner 193: the main hand's, combat_frame)
 Quat q_mix(Quat a, Quat b, float t) {
     if (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0) b = Quat{-b.x, -b.y, -b.z, -b.w};
@@ -1464,9 +1725,11 @@ Quat q_mix(Quat a, Quat b, float t) {
 }
 
 // 0.1.8: a fitted place's turn (model space): about the weapon's right, then about the grip's own line `rod`.
-Quat place_turn(const WeaponFrame& f, Vec3 rod, const GripPlace* g) {
-    if (!g || (g->pitch == 0.0f && g->roll == 0.0f)) return Quat{};
-    return quat_axis(f.right, rad(g->pitch)) * quat_axis(normalized(rod), rad(g->roll));
+// Session 54: an other hand's turn across its palm (`palm`, model space) first.
+Quat place_turn(const WeaponFrame& f, Vec3 rod, const GripPlace* g, const Vec3* palm = nullptr) {
+    if (!g || (g->pitch == 0.0f && g->roll == 0.0f && (g->yaw == 0.0f || !palm))) return Quat{};
+    const Quat q = quat_axis(f.right, rad(g->pitch)) * quat_axis(normalized(rod), rad(g->roll));
+    return palm && g->yaw != 0.0f && length(*palm) > 1e-4f ? q * quat_axis(normalized(*palm), rad(g->yaw)) : q;
 }
 // 0.1.8: a right hand's pose (tracking) mirrored across the weapon's middle (the measured hold's plane, mirrored_point's)
 // into the left hand's: OpenXR's two grip poses are mirror images of each other with their x the other way.
@@ -1477,10 +1740,242 @@ Pose mirrored_pose(const WeaponFrame& f, const Pose& r) {
                z = M(rotate(r.orientation, Vec3{0, 0, 1}));
     return {r.position - n * (2.0f * dot(r.position - c, n)), quat_of_axes(x, y, z)};
 }
+
+// ---------------------------------------------------------------- anatomical grip anchors (session 57)
+//
+// Owners 240-243 (2026-12-04; "who one hands a pistol like that", "we have been working on weapon grips for way too
+// long", the rebuild brief): why the grips kept breaking. A gun is placed from the controller's aim (build_frame) and
+// her hand put on it at a fitted place: a shift and a turn from the game's own hand bone (made for the third-person
+// view), each found by a search for where her drawn hand does not clip, then patched owner by owner (the handgun's hand
+// 7 units across for its thumb, each main hand turned toward the aim for its wrist). Nothing in that data said where a
+// hand holds a gun, so every fix moved the hand somewhere another rule broke: build 392's handgun fist sat 2.4 cm down
+// its grip and 1.4 cm off its middle, the gun standing out of the top of her fist (vr1426, vr1486). The anchors here
+// are the grip itself, from each gun's own measurements (kHolds: the grip's line `rod`, its barrel `fwd`): her fist
+// round the grip's line, centred across it, at the height a shooter's hand takes (the web of the hand up under the
+// tang, the middle finger under the trigger guard), the back of her hand along the barrel (seen from above, the barrel
+// in line with the forearm); her fingers then close onto the grip and her index onto the trigger (body_fingers). The
+// references: shooting guides (Outdoor Life's and Field & Stream's pistol grips: the web high against the tang, the
+// barrel in line with the forearm, the wrist straight); FRIK's weapon offsets and our own Ratchet and Jak ports' mounts
+// (hand.h: the hand is the grip pose, the weapon's handle point in the palm); godot-xr-tools' grab points (a hand pose
+// is a frame on the object). Her hand is laid by her own landmarks (her_hands, her grip space): her knuckles' line
+// (little finger to index) along the grip's line, her hand's along axis (the grip pose's -Y) turned to the barrel, her
+// fist's centre (the grip pose's origin, OpenXR's) on the anchor. No search, no per-weapon turn: one rule for every
+// gun held by a pistol grip (the handgun, the shotgun's stock, the submachine gun, the flamethrower). The fist holds
+// (the stun gun and the melee weapons) keep their path: the weapon in the hand as the game holds it.
+struct GripAnchor {
+    bool on;
+    Vec3 knuckle;  // model units (the held bone's): her index knuckle's joint, right-handed
+    float turn;    // degrees about the grip's line: her hand's along axis turned out from the barrel (her wrist
+                   // behind the grip, the forearm in line with the barrel seen from above)
+    float tilt;    // degrees about her palm's normal: her knuckles' line tilted off the grip's, her little finger's
+                   // knuckle forward (a grip runs slantwise across a palm, the oblique palmar crease: its top in the
+                   // web by the index knuckle, its foot in the heel of the hand under the little finger)
+};
+// Session 57b (vr1488): the first anchors put her grip space's origin (OpenXR's grip point) on the grip's middle. On her
+// model that point lies 4.5 cm behind her knuckles and 3 cm under them, behind the hole of her fist, so her fist closed
+// on the air in front of the handgun's grip: her knuckles at the front strap, the fingers straight out past it (curls
+// 0.08 to 0.48, stopped on the trigger guard), the heel of her thumb 1.3 cm in the grip. The anchor is now her own
+// landmark: her index knuckle's joint, laid where the game's own gripping hand has it (SH3_REF_DUMP, ref193/ref0.txt:
+// one hand that the handgun, the submachine gun and the flamethrower were each modelled round, its knuckles' skin x
+// 38.6 to 49.4 along the grip's right side, the index's at 46.8 13.8 5.5; the joint 8 mm in from the skin), her fingers
+// round the front strap from there and her index forward to the trigger as the game's own. The shotgun's (bone 1, y
+// down): its own hand's index knuckle on the stock's wrist under the receiver's back (-248.5 22.0, its skin).
+// Session 57b (fresh-draw runs vr1491-1501, one place a run: a hand's fingers wrap only as it takes the weapon): her
+// fingers are longer than the game hand's, so at its knuckle place they reached straight past the front strap; her index
+// knuckle 4 units forward and out (52 13 2.5) with the grip tilted 20 degrees across her palm put her index on the
+// trigger (curl 0.17, its pad on the blade the whole pull) and her middle, ring and little fingers round the front strap
+// (0.80 0.47 0.58; vr1497); higher (1498, 1500) her middle finger stopped on the trigger guard. The submachine gun and the
+// flamethrower share the game's hand place (bone 0), so theirs start there too.
+// Session 58 (fresh-draw fits, several places a run, rigtools/s58): the submachine gun's index knuckle 5 units back and
+// 1.5 up from the handgun's (vr1507: the index on the trigger at 0.16, M R L 0.78 0.46 0.50, the knuckles 1.6 mm in).
+// The shotgun: at the game's own knuckle place (vr1508-1509, the knuckle 3 to 11.5 units off the centre plane) her
+// straight index lay 6 to 15 mm in the receiver and her other fingers closed on the air in front of the stock's wrist
+// (all 0.80); as on the bone-0 guns (the knuckle 13.5 units off the centre plane, the trigger 18 to 20 ahead) the knuckle
+// goes out to -13 and back to -258, her hand turned 35 about the wrist's line and tilted -20 (the little finger's knuckle
+// back, along the stock's slant): the index on the trigger at 0.20, M R L 0.74 0.71 0.80 round the wrist, the thumb over
+// her middle finger (vr1510 c7). The tilt the other way and turn 20 laid the pad on the blade nearly straight (curl 0.04
+// to 0.15) with the finger 6 to 9 mm in the gun (sh3vr_body.cpp trigger_why's log).
+// Its wrist (vr1518, build 405): at that place 158-303% of its range at every picture, 48 degrees toward the little
+// finger (build 392's: 110-221%). Tilted the other way (vr1524-1526, eight places a run) the wrist came into range, but
+// at turns 35-50 her middle finger's tip met the trigger guard at once and stayed straight beside the index (joints
+// 0.05-0.26); lower down the stock's wrist (y 26-30) it closes under the guard with the ring and little fingers. Every
+// place with all three wrapped read the wrist at 97-108%, its bend to the side at the range's end (arm IK); the lowest
+// is baked: -258 30 -13, turned 40, tilted 15 (vr1526 c5: the index on the trigger at 0.21, M R L 0.80, the thumb 0.1
+// mm off, the knuckles 14 mm clear, the palm 11.7 mm in, hidden; the wrist 98-102%).
+// The flamethrower: no anchor at the handgun's place or turned +20 to +50 laid her fingers round its grip (vr1507-1512:
+// closed on nothing or flat along it); build 392's fitted place read as an anchor (place_as_anchor_check, vr1514) wrapped
+// them (56.8 7.0 -0.4, turned -22, tilted 17.6), and a unit lower, turned -26 and tilted 20 (vr1516 c7): M R L 0.53
+// 0.50 0.55 round the front strap, the thumb round the back, the palm 0.4 mm and the knuckles clear. Its model has no
+// trigger (no faces there), so her index lies along the frame under the receiver (curl 0.11), as a finger kept off a
+// trigger; down the grip from there (vr1517) it closed round the strap too, but the palm went 8.5 to 9 mm in the grip
+// and the knuckles 4 mm.
+// Session 59 (build 415; build 414's hold193, vr1595, the handgun in the players' video poses): tilted 20, her hand lay
+// 29 degrees off the controller's aim ray (build 392's fitted hand 8) and her wrist bent about 19 degrees further toward
+// the thumb than build 392's in most poses: past its range turned left 45 (132%) and right 45 (103%), and tipped up close
+// to the face, the players' own complaint, 250% (392: 137%). Tried at its knuckle point (SH3_ANCHOR; hold193 and
+// pics383's handgun set each, vr1631-vr1637): tilted 10 or 0 the wrist bent past its range held close (115%, 143%) and
+// tilted 0 in pics383's pulls from the left (to 209%); turned 10 her index left the trigger and her knuckles went 6.4 mm
+// into the grip. Tilted 15: every pose but the tipped-up ones within range in both (turned left 45 100%, held close 95%,
+// right 45 87%; pics383 to 74%), tipped up close 223%, the index on the trigger (0.18), knuckles 2.1 mm in, fingers 1.0
+// and thumb 0.8 mm clear. (Tipped well up no tilt keeps it within range: no elbow can.)
+GripAnchor anchors[kProfiles] = {
+    {true, {52.0f, 13.0f, 2.5f}, 20.0f, 15.0f},  // handgun (vr1497; tilt 15: vr1636/vr1637)
+    {true, {-258.0f, 30.0f, -13.0f}, 40.0f, 15.0f},  // shotgun (bone 1, y down; vr1526 c5)
+    {true, {47.0f, 14.5f, 2.5f}, 20.0f, 20.0f},  // submachine gun (vr1507)
+    {false, {}, 0.0f},                           // stun gun (a fist hold)
+    {false, {}, 0.0f},                           // knife
+    {false, {}, 0.0f},                           // steel pipe
+    {false, {}, 0.0f},                           // katana
+    {false, {}, 0.0f},                           // maul
+    {false, {}, 0.0f},                           // beam saber
+    {true, {56.8f, 6.0f, -0.4f}, -26.0f, 20.0f},  // flamethrower (its pistol grip behind the tank; vr1516 c7)
+};
+// Testing (the rig): SH3_ANCHOR_OFF=1 the fitted places (build 392's); SH3_ANCHOR="p:x,y,z,turn[,tilt][@frame];..." sets
+// profile p's anchor from that frame on (logged), as SH3_PLACE sets a place.
+bool anchors_off() {
+    static const bool v = std::getenv("SH3_ANCHOR_OFF") && std::atoi(std::getenv("SH3_ANCHOR_OFF")) == 1;
+    return v;
+}
+int anchor_set_frame = -1;  // the frame an SH3_ANCHOR entry last took effect (anchor_check reads the hand again)
+void anchor_env_frame() {
+    struct At {
+        int p, frame;
+        Vec3 c;
+        float turn, tilt;
+        bool done;
+    };
+    static At list[24];
+    static int n = -1;
+    if (n < 0) {
+        n = 0;
+        const char* v = std::getenv("SH3_ANCHOR");
+        while (v && *v && n < 24) {
+            At& e = list[n];
+            e = At{-1, -1, {}, 0.0f, 0.0f, false};
+            int used = 0;
+            if (std::sscanf(v, "%d:%f,%f,%f,%f%n", &e.p, &e.c.x, &e.c.y, &e.c.z, &e.turn, &used) != 5 || used <= 0) {
+                rt_log("VR: SH3_ANCHOR: \"%s\" not read (p:x,y,z,turn[,tilt][@frame])", v);
+                break;
+            }
+            v += used;
+            if (*v == ',') {
+                int u3 = 0;
+                if (std::sscanf(v, ",%f%n", &e.tilt, &u3) == 1 && u3 > 0) v += u3;
+            }
+            if (*v == '@') {
+                int f = 0, u2 = 0;
+                if (std::sscanf(v, "@%d%n", &f, &u2) == 1 && u2 > 0) e.frame = f, v += u2;
+            }
+            n++;
+            while (*v == ';' || *v == ' ') v++;
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        At& e = list[i];
+        if (e.done || rt_frame < e.frame || e.p < 0 || e.p >= kProfiles) continue;
+        e.done = true;
+        anchors[e.p] = GripAnchor{true, e.c, e.turn, e.tilt};
+        anchor_set_frame = rt_frame;
+        rt_log("VR: frame %d: SH3_ANCHOR: %s's anchor %.1f %.1f %.1f, turned %.0f, tilted %.0f", rt_frame,
+               kWeapons[e.p].name, e.c.x, e.c.y, e.c.z, e.turn, e.tilt);
+    }
+}
+// Profile p's anchor, or null (a fist hold, or none, or the rig's SH3_ANCHOR_OFF).
+const GripAnchor* anchor_of(int p) {
+    anchor_env_frame();
+    if (p < 0 || p >= kProfiles || anchors_off() || !anchors[p].on || !kHolds[p].known || kHolds[p].fist) return nullptr;
+    return &anchors[p];
+}
+// Her hand's frame in its grip space: her knuckles' line (little finger to index, her right hand as built), then her
+// hand's along axis (the grip pose's -Y) square to it, then the two's cross (out of her palm: the grip pose's -X).
+void anchor_hand_axes(Vec3& a1, Vec3& a2, Vec3& a3) {
+    const HerHand& hh = her_hands[kRight];
+    a1 = Vec3{0, 0, -1};
+    if (hh.valid) {
+        const Vec3 k = hh.f[kIndex].knuckle - hh.f[kPinky].knuckle;
+        if (length(k) > 0.02f) a1 = normalized(k);
+    }
+    const Vec3 al{0, -1, 0};
+    a2 = normalized(al - a1 * dot(al, a1));
+    a3 = cross(a1, a2);
+}
+// The weapon's frame for her hand (model, unit): the grip's line, the barrel square to it, the two's cross (into the
+// grip from its right side).
+void anchor_weapon_axes(const WeaponFrame& f, Vec3& b1, Vec3& b2, Vec3& b3) {
+    b1 = normalized(f.hold->rod);
+    b2 = normalized(f.fwd - b1 * dot(f.fwd, b1));
+    b3 = cross(b1, b2);
+}
+// A vector of her right hand's grip space laid into the weapon's model space as anchor `a` lays her hand: her along
+// axis on the barrel turned out by the anchor's turn (toward the weapon's right, away from b3), about the grip's line;
+// then tilted about her palm's normal by its tilt (her knuckles' line off the grip's, the little finger's end forward).
+Vec3 anchor_to_model(const WeaponFrame& f, const GripAnchor& a, Vec3 v) {
+    Vec3 a1, a2, a3, b1, b2, b3;
+    anchor_hand_axes(a1, a2, a3);
+    anchor_weapon_axes(f, b1, b2, b3);
+    const float t = rad(a.turn), s = rad(a.tilt);
+    const Vec3 c2 = b2 * std::cos(t) - b3 * std::sin(t), c3 = cross(b1, c2);
+    const Vec3 d1 = b1 * std::cos(s) - c2 * std::sin(s), d2 = c2 * std::cos(s) + b1 * std::sin(s);
+    return d1 * dot(a1, v) + d2 * dot(a2, v) + c3 * dot(a3, v);
+}
+// Her right hand's index knuckle in her grip space (metres; vr1488's reading where her model is not read yet)
+Vec3 anchor_knuckle_grip() {
+    const HerHand& hh = her_hands[kRight];
+    return hh.valid ? hh.f[kIndex].knuckle : Vec3{0.029f, -0.0375f, -0.040f};
+}
+// Her grip space's origin on the weapon (model units, right-handed: the controller's grip point there): her index
+// knuckle on the anchor, moved by the player's own move of the weapon in her hand (0.1.11, owner 194: "Move in hand",
+// in_hand_shift).
+Vec3 anchor_centre(const WeaponFrame& f, const GripAnchor& a) {
+    return a.knuckle + in_hand_shift(f.profile) - anchor_to_model(f, a, anchor_knuckle_grip()) * (1.0f / f.scale);
+}
+// The main hand's pose (tracking) on the weapon's anchor: her right hand's, mirrored for a left-handed player (the
+// weapon's middle, mirrored_pose). False: no anchor for this weapon.
+bool anchor_hand_pose(const WeaponFrame& f, Pose& out) {
+    const GripAnchor* a = anchor_of(f.profile);
+    if (!a || !f.hold) return false;
+    const Vec3 X = frame_dir(f, anchor_to_model(f, *a, {1, 0, 0})), Y = frame_dir(f, anchor_to_model(f, *a, {0, 1, 0})),
+               Z = frame_dir(f, anchor_to_model(f, *a, {0, 0, 1}));
+    const Pose r{frame_point(f, anchor_centre(f, *a)), quat_of_axes(X, Y, Z)};
+    out = f.mirror ? mirrored_pose(f, r) : r;
+    return true;
+}
+bool native_main_pose(const WeaponFrame& f, int h, const GripPlace* g, Pose& out);  // (below)
+Vec3 model_of(const WeaponFrame& f, Vec3 t);                                         // (below)
+// The handgun's other hand wraps her main fist (kHolds' notes): its fitted place was fitted round her fist at build
+// 392's place, so it goes with her fist from there to the anchor as one body, turned as her fist is turned and moved as
+// it is moved: `from` her fist at 392's place, `to` on the anchor (tracking; each with the player's move in hand, and
+// mirrored for a left-handed player, as her fist is drawn). Session 58 (vr1522): session 57 only moved its point by the
+// fists' difference, and only where second_point read it, not the hand as drawn (second_hand_pose), so its palm sat
+// 9 mm into the back of her fist where build 392's sat 0.4 mm. False: no anchor, or not the handgun (the other weapons'
+// other hands keep to their own grips).
+bool anchor_second_follow(const WeaponFrame& f, Pose& from, Pose& to) {
+    if (f.profile != 0 || !f.hold || !anchor_of(f.profile)) return false;
+    const int mh = main_hand();
+    return anchor_hand_pose(f, to) && native_main_pose(f, mh, main_fit(f.profile, mh), from);
+}
+// A point of the handgun's other hand (model units) taken with her fist to the anchor (unchanged where there is none).
+Vec3 anchor_second_point(const WeaponFrame& f, Vec3 model) {
+    Pose a, b;
+    if (!anchor_second_follow(f, a, b)) return model;
+    return model_of(f, b.position + rotate(b.orientation * conjugate(a.orientation), frame_point(f, model) - a.position));
+}
+// The turn (tracking) her fist takes from 392's place to the anchor, for the handgun's other hand (none where none).
+Quat anchor_second_turn(const WeaponFrame& f) {
+    Pose a, b;
+    return anchor_second_follow(f, a, b) ? b.orientation * conjugate(a.orientation) : Quat{};
+}
+
 // The main hand's pose (tracking) round the weapon's grip at place g (null: 0.1.7's): the game's own hand's bone moved
 // and turned about its fist's centre (a left-handed player's: the right hand's there, mirrored), else the measured
 // hold's fist.
 bool main_hand_pose(const WeaponFrame& f, int h, const GripPlace* g, Pose& out) {
+    if (anchor_hand_pose(f, out)) return true;  // (session 57: a gun's main hand on its anatomical anchor)
+    return native_main_pose(f, h, g, out);
+}
+// The same at the fitted place (build 392's way): the weapons without an anchor, and the handgun's other hand's start
+// (anchor_second_follow).
+bool native_main_pose(const WeaponFrame& f, int h, const GripPlace* g, Pose& out) {
     const Hold& hd = *f.hold;
     const Quat R = place_turn(f, hd.rod, g);
     const Vec3 shift = g ? g->shift : Vec3{};
@@ -1549,11 +2044,14 @@ Pose second_hand_pose(const WeaponFrame& f, int h, const GripPlace* g) {
             // fist's centre and moved by its fitted place (fit_second, the search's candidates by g), as the main hand's
             // place turns and moves it: about the weapon's right, then the handle's line; a left-handed player's
             // mirrored (the turn about the line the other way, the move across the weapon's middle)
-            if (g && (g->pitch != 0.0f || g->roll != 0.0f || g->shift.x != 0.0f || g->shift.y != 0.0f ||
-                      g->shift.z != 0.0f)) {
+            if (g && (g->pitch != 0.0f || g->roll != 0.0f || g->yaw != 0.0f || g->shift.x != 0.0f ||
+                      g->shift.y != 0.0f || g->shift.z != 0.0f)) {
                 GripPlace gm = *g;
                 if (f.mirror) gm.roll = -gm.roll;
-                const Quat R = place_turn(f, u, &gm);
+                // (session 54: across her palm as mirrored here, the hand's own palm in the weapon's model)
+                const float mx2 = h == kLeft ? -1.0f : 1.0f;
+                const Vec3 palm_m = model_dir(f, rotate(out.orientation, Vec3{-mx2, 0, 0}));
+                const Quat R = place_turn(f, u, &gm, &palm_m);
                 auto turn = [&](Vec3 v) { return normalized(frame_dir(f, rotate(R, model_dir(f, v)))); };
                 const Vec3 x2 = turn(rotate(out.orientation, Vec3{1, 0, 0})),
                            y2 = turn(rotate(out.orientation, Vec3{0, 1, 0})),
@@ -1564,12 +2062,15 @@ Pose second_hand_pose(const WeaponFrame& f, int h, const GripPlace* g) {
             return out;
         }
     }
-    const Quat R = place_turn(f, hd.second_rod, g);
+    const Quat R = place_turn(f, hd.second_rod, g, &hd.second_palm);  // (session 54: across the hold's palm too)
     Vec3 at = second_natural(f, g) + second_offset(f);
     const float pump = reload_pump_back();
     if (pump > 0) at = at - f.fwd * (pump * kUnitsPerMetre);
-    return hand_round(h, frame_point(f, at), frame_dir(f, mirrored_dir(f, rotate(R, hd.second_rod))),
-                      frame_dir(f, mirrored_dir(f, rotate(R, hd.second_palm))));
+    Pose out = hand_round(h, frame_point(f, at), frame_dir(f, mirrored_dir(f, rotate(R, hd.second_rod))),
+                          frame_dir(f, mirrored_dir(f, rotate(R, hd.second_palm))));
+    // (session 58: the handgun's other hand turned with her fist to its anchor; second_natural took its point there)
+    out.orientation = anchor_second_turn(f) * out.orientation;
+    return out;
 }
 
 // The weapon's frame from the main hand (and the other hand on its second grip, `two_hands`): the hold's axes on the
@@ -1627,6 +2128,8 @@ bool build_frame(WeaponFrame& f, bool two_hands) {
             q0 = quat_of_axes(col[0], col[1], col[2]);
         }
     }
+    // (session 57: a gun's main hand on its anatomical anchor: the controller's grip point is her fist's centre there)
+    if (const GripAnchor* a = anchor_of(p)) f.palm = mirrored_point(f, anchor_centre(f, *a));
     const Quat q = q0 * quat_axis(Vec3{1, 0, 0}, rad(c.turn_deg[0])) * quat_axis(Vec3{0, 1, 0}, rad(c.turn_deg[1])) *
                    quat_axis(Vec3{0, 0, -1}, rad(c.turn_deg[2]));
     f.turn = q;
@@ -1635,8 +2138,17 @@ bool build_frame(WeaponFrame& f, bool two_hands) {
     if (two_hands && hd->second && info && info->aims_two_handed && hands[oh].valid) {
         const Vec3 spot = frame_point(f, second_point(f));
         const Vec3 along = spot - f.base, line = body_shown[oh].position - body_shown[mh].position;
-        if (length(along) > 0.03f && length(line) > 0.08f)
-            f.turn = q_mix(Quat{}, quat_arc(normalized(along), normalized(line)), two_w) * f.turn;
+        // 0.1.12 (the brief's section 6, "no unstable orientation when controllers move close together"; the pipeline
+        // audit's D5): the turn toward the other hand was dropped at once under 8 cm between the hands (or 3 cm along
+        // the weapon), so the gun snapped as the hands crossed that line (arms crossed, a hand brought onto the other).
+        // Now it eases out from 8 cm down to 6 (3 down to 2): unchanged above them.
+        auto ease01 = [](float x) {
+            x = std::clamp(x, 0.0f, 1.0f);
+            return x * x * (3.0f - 2.0f * x);
+        };
+        const float near_w = ease01((length(along) - 0.02f) / 0.01f) * ease01((length(line) - 0.06f) / 0.02f);
+        if (near_w > 0.0f)
+            f.turn = q_mix(Quat{}, quat_arc(normalized(along), normalized(line)), two_w * near_w) * f.turn;
     }
     f.aim_turn = f.turn;
     if (kick > 0) f.turn = quat_axis(rotate(f.turn, Vec3{1, 0, 0}), rad(kick)) * f.turn;
@@ -1939,6 +2451,21 @@ void update_two_hand() {
         away = length(o.grip.position - spot);
     }
     on = away < limit;
+    // Session 57 (build 388's vr1295 frame 8478 and build 389's vr1301 frame 8481: the submachine gun drawn while the
+    // other hand held the shotgun's pump, and its second grip taken in the gun's first frame or two in her main hand,
+    // her main hand's fingers still closing round its grip from the shotgun's: her other hand on the new grip read 15.3
+    // mm into the gun and her main hand there, her palm drawn 8.3 mm in; the same grip taken later read 0.5 mm off): a
+    // weapon's second grip is taken only once that weapon has been in her main hand 8 frames (placed_frames, as the
+    // weapon's other first-frame waits), a tenth of a second at most.
+    if (on && !o.on_foregrip && (placed_weapon != game.weapon || placed_frames < 8)) {
+        on = false;
+        static int told = 0;
+        if (told < 20) {
+            told++;
+            rt_log("VR: frame %d: %s's second grip not taken in its first 8 frames in her main hand (%d)", rt_frame,
+                   weapon_name(game.weapon), placed_weapon == game.weapon ? placed_frames : -1);
+        }
+    }
     if (on && !o.on_foregrip) {
         buzz(oh, 0.3f, 0.03f);
         hand_sound(kSoundGrabWeapon, world_point(o.grip.position), game.weapon);
@@ -1984,6 +2511,7 @@ struct FitRun {
     int why[10]{};  // (8, session 38: the other hand's wrist bent too far; 9, her forearm in the weapon)
     int in_by[5]{}, curl_by[5]{};  // why 3 and why 4, by finger (thumb, index, middle, ring, little)
     int curl_sub[4]{}, trig_sub[6]{}, off_sub[3]{};  // 0.1.10: why 4, 6 and 7 by GripFit::sub
+    int thumb_out = 0;  // session 53 (SH3_FIT_THUMB): why 3 sub 5, the thumb not round the grip
     // 0.1.10 (owner 172, session 38): a main hand not round a handle (the guns') searched at every turn about the grip's
     // line (kWideRolls of 8 degrees, the whole circle) and wide_pitches() about the weapon's right, each turn's places
     // round the place where her palm as drawn just meets the weapon at that turn (fit_palm_meet)
@@ -2005,8 +2533,20 @@ int wide_pitches() {
     }();
     return n;
 }
+// Session 54 (the rig, SH3_FIT_YAWS=N, odd, up to 9): the other hand's turns across its palm (GripPlace::yaw) in a
+// search round its place: round 0 N of them 10 degrees apart, round 1 3 of them 5 apart (1: none, as before)
+int fit_yaws(const FitRun& r, int round) {
+    static const int n = [] {
+        const char* v = std::getenv("SH3_FIT_YAWS");
+        return std::clamp(v && *v ? std::atoi(v) : 1, 1, 9) | 1;
+    }();
+    if (r.stage != 1 || r.wide || n <= 1) return 1;
+    return round == 0 ? n : round == 1 ? 3 : 1;
+}
 int fit_round_size(const FitRun& r) {
-    return r.round == 0 ? (r.wide ? kWideRolls * wide_pitches() : 9 * 5) * 11 * 11 * 11 : r.round == 1 ? 25 * 125 : 9 * 9 * 9;
+    return r.round == 0 ? (r.wide ? kWideRolls * wide_pitches() : 9 * 5 * fit_yaws(r, 0)) * 11 * 11 * 11
+           : r.round == 1 ? 25 * fit_yaws(r, 1) * 125
+                          : 9 * 9 * 9;
 }
 // Turn t of a wide search (session 38): about the grip's line from -176 to +176 degrees round ref's, 8 at a time, and
 // about the weapon's right from -16 to +16 round ref's (wide_pitches); the turn about the line kept within -180 to 180.
@@ -2084,14 +2624,16 @@ GripPlace fit_candidate(const WeaponFrame& f, const FitRun& r, int i) {
         const Vec3 at = r.meet[t];
         g.shift = at + f.fwd * ((j / 121 - 5) * 5.0f) + f.up * ((j / 11 % 11 - 5) * 5.0f) + f.right * ((j % 11 - 5) * 2.5f);
     } else if (r.round == 0) {
-        const int t = i / 1331, j = i % 1331;
+        const int t = i / 1331 % 45, j = i % 1331, yi = i / (1331 * 45);  // (session 54: yi, the turn across the palm)
         g.roll = ref.roll + (t % 9 - 4) * 8.0f;
         g.pitch = ref.pitch + (t / 9 - 2) * 8.0f;
+        g.yaw = ref.yaw + (float)(yi - fit_yaws(r, 0) / 2) * 10.0f;
         move((j / 121 - 5) * 5.0f, (j / 11 % 11 - 5) * 5.0f, (j % 11 - 5) * 2.5f);
     } else if (r.round == 1) {
-        const int t = i / 125, j = i % 125;
+        const int t = i / 125 % 25, j = i % 125, yi = i / (125 * 25);
         g.pitch = ref.pitch + (t / 5 - 2) * 4.0f;
         g.roll = ref.roll + (t % 5 - 2) * 4.0f;
+        g.yaw = ref.yaw + (float)(yi - fit_yaws(r, 1) / 2) * 5.0f;
         move((j / 25 - 2) * 2.5f, (j / 5 % 5 - 2) * 2.5f, (j % 5 - 2) * 2.5f);
     } else move((i / 81 - 4) * 0.5f, (i / 9 % 9 - 4) * 0.5f, (i % 9 - 4) * 0.5f);
     // 0.1.8 (owner 147: "every second hand wrapped properly"; vr388's pictures): the second hands and the melee
@@ -2160,7 +2702,7 @@ const char* mesh_part_name(int part) {
 void fit_log(const FitRun& r, const char* which, int h) {
     const GripPlace& b = r.best_score > 0 ? r.best : r.from;
     const GripFit& t = r.best_score > 0 ? r.best_fit : r.start_fit;
-    rt_log("VR: grip fit: %s, the %s hand (%s): {{%.1ff, %.1ff, %.1ff}, %.0ff, %.0ff}, score %.2f (its place before: "
+    rt_log("VR: grip fit: %s, the %s hand (%s): {{%.1ff, %.1ff, %.1ff}, %.0ff, %.0ff, %.0ff}, score %.2f (its place before: "
            "%.2f, why %d finger %d): palm %.2f, wrap %.2f, curls %.2f %.2f %.2f %.2f %.2f (opened %.2f, pads off %.1f "
            "mm, thumb swung %.1f, in %.1f mm), trigger %.2f (its pad %.1f mm off, spread %.0f, rising %.0f degrees, "
            "pushing it %.2f along its pull, %s); %d tried (round 1 %d times more); turned away: knuckles in %d, palm in "
@@ -2168,7 +2710,7 @@ void fit_log(const FitRun& r, const char* which, int h) {
            "%d, her hand as drawn in it %d; her palm as drawn %.1f mm off it at its nearest (before: %.1f); her whole "
            "hand as drawn %.1f mm off it at its nearest (%s), her palm's and the blended skin's %.1f (before: %.1f, %s)",
            weapon_name(game.weapon), h == kLeft ? "left" : "right", which, b.shift.x, b.shift.y, b.shift.z, b.pitch,
-           b.roll, r.best_score, r.start_score, r.start_fit.why, r.start_fit.finger, t.palm, t.wrap, t.curl[0],
+           b.roll, b.yaw, r.best_score, r.start_score, r.start_fit.why, r.start_fit.finger, t.palm, t.wrap, t.curl[0],
            t.curl[1], t.curl[2], t.curl[3], t.curl[4], t.opened, t.pads * 1000.0f, t.thumb_swing, t.thumb_in * 1000.0f,
            t.trig_curl, t.trig_err * 1000.0f, t.trig_spread, t.trig_rise, t.trig_push,
            t.trig_whole ? "on it the whole pull" : "off it part of the pull", r.tried, r.climbs, r.why[1], r.why[2],
@@ -2179,13 +2721,27 @@ void fit_log(const FitRun& r, const char* which, int h) {
     rt_log("VR: grip fit: %s, the %s hand: curls off: never meeting it %d, under the least %d, over the most %d; the "
            "trigger: its pad off it %d, no rest off it %d, too steep %d, its skin in the gun %d, not pulling its way %d; "
            "the palm off: not touching %d, too little of it on it %d; her wrist bent %.0f degrees there from her real "
-           "hand's, the controller's (at its place before: %.0f), places turned away for her wrist %d; her forearm as "
+           "hand's, the controller's (at its place before: %.0f), her hand %.0f degrees off the controller's aim ray (at "
+           "its place before: %.0f), places turned away for her wrist %d; her forearm as "
            "drawn %.1f mm off it there (at its place before: %.1f; 1000000000 not read), places turned away for it %d",
            weapon_name(game.weapon), h == kLeft ? "left" : "right", r.curl_sub[1], r.curl_sub[2], r.curl_sub[3],
            r.trig_sub[1], r.trig_sub[2], r.trig_sub[3], r.trig_sub[4], r.trig_sub[5], r.off_sub[1], r.off_sub[2],
-           (r.best_score > 0 ? r.best_fit : r.start_fit).wrist, r.start_fit.wrist, r.why[8],
+           (r.best_score > 0 ? r.best_fit : r.start_fit).wrist, r.start_fit.wrist,
+           (r.best_score > 0 ? r.best_fit : r.start_fit).aim, r.start_fit.aim, r.why[8],
            std::min((r.best_score > 0 ? r.best_fit : r.start_fit).arm * 1000.0f, 1e9f),
            std::min(r.start_fit.arm * 1000.0f, 1e9f), r.why[9]);
+    if (std::getenv("SH3_FIT_STRAIN"))  // (session 54: her wrist as her arm will draw it, body_grip_fit)
+        rt_log("VR: grip fit: %s, the %s hand: her wrist with her arm solved to it %.0f%% of its range, toward the palm "
+               "%.0f, to the side %.0f (at its place before: %.0f%%, %.0f, %.0f; below 0 not read)",
+               weapon_name(game.weapon), h == kLeft ? "left" : "right", t.strain * 100.0f, t.strain_fl, t.strain_dv,
+               r.start_fit.strain * 100.0f, r.start_fit.strain_fl, r.start_fit.strain_dv);
+    if (std::getenv("SH3_FIT_THUMB"))  // (session 53: the thumb round the grip, body_grip_fit)
+        rt_log("VR: grip fit: %s, the %s hand: its thumb round the grip %s: root %.2f, middle and last joints %.2f, across "
+               "her palm %.2f, swung %.1f; its pad %.1f mm off her middle finger's middle segment, %.1f off her middle or "
+               "ring finger's skin; places turned away for the thumb not round the grip %d (at its place before: %s)",
+               weapon_name(game.weapon), h == kLeft ? "left" : "right", t.thumb_wrapped ? "resting" : "not found",
+               t.thumb_c0, t.thumb_c1, t.thumb_lane, t.thumb_swing, t.thumb_mid * 1000.0f, t.thumb_fing * 1000.0f,
+               r.thumb_out, r.start_fit.thumb_wrapped ? "round it" : "not round it");
     if (t.ref >= 0.0f || r.start_fit.ref >= 0.0f)  // (session 39, SH3_FIT_REF)
         rt_log("VR: grip fit: %s, the %s hand: her hand as drawn there %.1f mm from the game's own at the mean (hers to "
                "the game's %.1f, the game's to hers %.1f; at its place before %.1f: %.1f, %.1f)", weapon_name(game.weapon),
@@ -2390,6 +2946,7 @@ void fit_step() {
             if (fit.why == 4 && fit.sub > 0 && fit.sub < 4) r.curl_sub[fit.sub]++;
             if (fit.why == 6 && fit.sub > 0 && fit.sub < 6) r.trig_sub[fit.sub]++;
             if (fit.why == 7 && fit.sub > 0 && fit.sub < 3) r.off_sub[fit.sub]++;
+            if (fit.why == 3 && fit.sub == 5) r.thumb_out++;
         }
         if (++r.next >= fit_round_size(r)) {
             if (r.wide && r.round == 0) {
@@ -2419,6 +2976,7 @@ void fit_step() {
             const Vec3 d = r.best.shift - r.ref.shift;
             const bool edge = r.round == 1 && r.best_score > 0 && r.climbs < 3 &&
                               (std::fabs(r.best.roll - r.ref.roll) > 7.9f || std::fabs(r.best.pitch - r.ref.pitch) > 7.9f ||
+                               std::fabs(r.best.yaw - r.ref.yaw) > 4.9f ||  // (session 54: a turn across the palm of 5)
                                std::fabs(dot(d, wf.fwd)) > 4.9f || std::fabs(dot(d, wf.up)) > 4.9f ||
                                std::fabs(dot(d, wf.right)) > 4.9f);
             if (edge) r.climbs++;
@@ -2528,16 +3086,414 @@ void fit_step() {
     r.stage = stage;
 }
 
+// 0.1.12 (session 49; owners 216-217: "Natural wrist rotation", "dynamic", "No ... broken wrists"; build 345's rig
+// pictures, vr928 and vr929: the other hand's wrist bent 52 to 86 degrees on every weapon held in both hands, past a
+// wrist's range of 60 back, 70 toward the palm and 30 to the side: back 48 to 70 on the pipe's and katana's handles, 66
+// to 88 to the side on the shotgun's pump, the submachine gun's and flamethrower's fronts and round the handgun's grip,
+// the arm often all but straight, so that no elbow could help). Its turn on the weapon was fixed, fitted to the game's
+// own stances, where her arm comes to the grip as the game poses it, not as the player reaches. A hand on a grip has two
+// turns free that keep it on the grip (Napier, "The prehensile movements of the human hand", 1956: a power grip holds
+// a handle square or slanted across the palm, as the task needs): round the handle itself (the fist turning about its
+// rod) and across the palm (the handle slanted in it, about the palm's own normal through the fist's centre). Each frame
+// the other hand is turned on its grip by these two, within what that grip allows: a round handle and the pump turn in
+// the fist; a palm laid on a face (the handgun's grip, the fronts the palm cups under) only across the palm, as far as
+// fingers still close round it, a cupping palm furthest. Of the turns 5 degrees apart where every finger that closes
+// round the grip at the fitted hold still closes round it (build 348, body_grip_fingers_meeting; build 350: meeting it
+// at least half as closed as there, build 351: on a handle held in the fist) and (build 352) her palm stays out of
+// the weapon as the fit keeps it (session 52: her whole hand as it will be drawn there, out of the weapon and her main
+// hand, body_grip_hand_clear; 4 turns not yet tried are tried a frame, one hand read a frame), the one taken is
+// where its wrist is least strained (build 349: the wrist's limit's joint-limit cost against its range, sh3vr_ik.cpp wrist_strain; builds
+// 347-348: (toward the palm or back / 50)^2 + (to the side / 15 toward the thumb, 22 toward the little finger)^2)
+// with her elbow at its least straining place round its circle (ik_wrist_for_pose; build 349: her arm as last
+// solved), weighed against how far it turns from the fitted hold (45 degrees
+// weighing 0.25). It moves to a new turn only when that one weighs clearly less, at 120 degrees a second, and her
+// fingers on the grip keep their contact curls while it moves (their wraps are solved again where it stops, as while
+// the hand eases on). SH3_GRIP_TURN=0 (the rig's before and after): the fitted hold alone, as 0.1.11.
+struct GripTurnRange {
+    float rod, palm;  // degrees each way: round the handle, across the palm
+};
+// by profile (kWeapons' order): handgun, shotgun, submachine gun, stun gun, knife, steel pipe, katana, maul, beam saber,
+// flamethrower (the stun gun and the knife have no second grip)
+const GripTurnRange kGripTurn[kProfiles] = {{0, 45}, {20, 60}, {0, 75}, {0, 0}, {0, 0},
+                                            {45, 20}, {45, 20}, {45, 20}, {45, 20}, {0, 75}};
+struct SecondTurn {
+    int weapon = -1;
+    float rod = 0, palm = 0;        // as drawn (degrees)
+    float rod_to = 0, palm_to = 0;  // where it is going
+    bool set = false, moving = false;
+    // (build 348) each turn 5 degrees apart (round the handle -45..45, across the palm -75..75): -1 not tried yet, 0 a
+    // finger that closes round the grip at the fitted hold would not there, 1 they all still do; `held`, the fingers
+    // that close round it at the fitted hold (bit f for finger f; -1 not tried yet). Tried once a weapon, as needed.
+    int8_t holds[19][31];
+    int held = -1;
+    float held_curl[5]{};  // (session 50) each finger's curl where it meets the grip at the fitted hold
+    float palm0 = 1e9f;    // (session 52) her hand as drawn at the fitted hold: its nearest (body_grip_hand_clear, metres)
+    bool swept = false;    // (session 52) the rig's SH3_TURN_TABLE=1: every turn tried and logged for this weapon
+    bool untold = true;    // (session 52) the weapon's turns without a table: told once
+    // (session 55, second_turned below) each turn's weight as her arm drew it there, settled, while the hand on its grip
+    // and her head stay where they were (`seen_*`, cleared when either moves); the time at the turn in use since it was
+    // reached, a new turn gone to and not yet settled (`committed`), and how long a clearly lighter turn has stood
+    struct Seen {
+        float r = 0, p = 0, w = 0;
+    };
+    Seen seen[8];
+    int n_seen = 0;
+    // (session 57, build 392) the turns left while the hand on its grip and her head stay put, and whether a turn
+    // settled there has been left yet (both cleared with `seen_*`)
+    Seen left[8];
+    int n_left = 0;
+    bool put_moved = false;
+    bool seen_ref = false, committed = false;
+    Vec3 seen_at{}, seen_rod{}, seen_palm{}, seen_fwd{};
+    float settled_s = 0, better_s = 0;
+    SecondTurn() {
+        for (auto& row : holds)
+            for (auto& v : row) v = -1;
+    }
+};
+SecondTurn second_turn;
+// Session 52 (build 354's runs, vr1082 and vr1083: the reading of her hand as drawn at a turn, body_grip_hand_clear,
+// took 39 to 109 ms a turn on the PC, a frame each, the turn in use read again every 36 frames: a hitch twice a second
+// on the headset while a weapon was held in both hands): each turn's verdict (her fingers still closing round the grip,
+// her hand as drawn there out of the weapon and her main hand) depends only on the weapon, the hand and the turn, all in
+// the weapon's own frame, never on where the arms are. So the rig tries every turn of every weapon once
+// (SH3_TURN_TABLE=1, below, the pictures' runs pics383 and lefty384), logs them, and tools/turntable.py writes
+// them here: kTurnTable[hand][profile][turn round the handle / 5 + 9] is a row of the turns across the palm (/ 5 + 15),
+// '1' held, '0' not; none for a row outside the grip's range. A weapon or hand with no row is held at its fitted hold.
+#include "sh3vr_turns.inc"
+Pose turned_on_grip(const Pose& p, int h, float rod_deg, float palm_deg) {
+    const float mx = h == kLeft ? -1.0f : 1.0f;
+    const Vec3 rod = rotate(p.orientation, Vec3{0, 0, -1}), palm = rotate(p.orientation, Vec3{-mx, 0, 0});
+    const Quat q = quat_axis(palm, palm_deg * kPi / 180.0f) * quat_axis(rod, rod_deg * kPi / 180.0f);
+    return Pose{p.position, q * p.orientation};
+}
+Pose second_turned(const WeaponFrame& f, int h, const Pose& on) {
+    static const bool off = std::getenv("SH3_GRIP_TURN") && std::atoi(std::getenv("SH3_GRIP_TURN")) == 0;
+    SecondTurn& t = second_turn;
+    if (t.weapon != game.weapon) t = SecondTurn{}, t.weapon = game.weapon;
+    t.moving = false;
+    const GripTurnRange g = f.profile >= 0 && f.profile < kProfiles ? kGripTurn[f.profile] : GripTurnRange{0, 0};
+    if (off || (g.rod <= 0.0f && g.palm <= 0.0f)) return on;
+    // Session 49 (build 346's runs: turned 50 to 60 degrees across the palm, the fingers no longer closed round the
+    // pump or the front: the index met the pump at once, the little finger met nothing; build 347 held the turn across
+    // the palm to 30 degrees, a bound from her hand's bones taken alike both ways, and on the shotgun's pump her little
+    // finger still met nothing, vr942): a turn is taken only where every finger that closes round the grip at the fitted
+    // hold still closes round it, as her fingers are drawn closing (body_grip_fingers_meeting), tried at each turn the
+    // first time it would be taken. Not while the pump moves (her hand's query moves with the pump only once this
+    // frame's hands are set, below): a turn not yet tried is not taken then.
+    // Session 51 (build 352's runs, vr1004: the beam saber's other hand drawn turned -45 degrees round the hilt and 10
+    // across the palm, its index and middle fingers meeting nothing there and its palm 16.9 mm in the hilt, where build
+    // 349 left it 10 mm off): that turn was tried at frame 12083, while the hand was still easing onto the hilt and her
+    // main hand's fingers, which the other hand's close round as drawn (weapon_clearance), were not yet round it; a turn
+    // tried once stood for the weapon. Now turns are tried only with the grip held whole (two_w at 1) for 12 frames, and
+    // the turn in use is tried again every 36 frames that it is held so, so a turn that no longer holds is left (session
+    // 52: every turn tried once on the rig instead, kTurnTable).
+    // Session 52: in play each turn's verdict is the rig's, from kTurnTable (above); only the rig's SH3_TURN_TABLE=1
+    // tries them here, every turn of the weapon at once with the grip held whole for 12 frames, and logs them.
+    static const bool sweep = std::getenv("SH3_TURN_TABLE") && std::atoi(std::getenv("SH3_TURN_TABLE")) != 0;
+    static int held_frames = 0;
+    held_frames = two_w >= 1.0f && hands[h].on_foregrip ? held_frames + 1 : 0;
+    const bool can_try = sweep && f.placed && reload_pump_back() <= 0.0f && held_frames >= 12;
+    const char* const* table = f.profile >= 0 && f.profile < kProfiles ? kTurnTable[h][f.profile] : nullptr;
+    bool tabled = false;
+    for (int i = 0; table && i < 19 && !tabled; i++) tabled = table[i] != nullptr;
+    if (!sweep && !tabled) {
+        if (t.untold) {
+            t.untold = false;
+            rt_log("VR: frame %d: %s: the %s hand held at its fitted hold (no turns on its grip read for this weapon "
+                   "and hand: sh3vr_turns.inc)", rt_frame, weapon_name(game.weapon), h == kLeft ? "left" : "right");
+        }
+        return on;
+    }
+    static int let_go_told = 0, let_go_weapon = -1;  // (60 lines a weapon, session 50)
+    if (let_go_weapon != game.weapon) let_go_told = 0, let_go_weapon = game.weapon;
+    // (Build 352 tried at most 4 turns a frame as they came to be weighed, and session 52's build 354 read one hand a
+    // frame; session 52 tries them all once, on the rig: SH3_TURN_TABLE, above.)
+    // Build 352 (build 351's runs, vr994: the other hand's palm as drawn 3.9 to 16.9 mm into the steel pipe, the katana,
+    // the maul, the beam saber and the shotgun's pump, sh3vr_body.cpp body_grip_palm_clear): a turn is taken only where
+    // her palm and blended skin stay out of the weapon as the fit keeps them (0.2 mm off it), or no deeper than at the
+    // fitted hold where that reads less, half a millimetre allowed for the two readings' fingers.
+    // Session 52 (build 353's runs, vr1013 and vr1014: that reading posed every hand alike, the thumb straight along
+    // her palm, and read the fitted holds themselves 5.4 to 16.4 mm in the weapon, so the katana's other hand was let
+    // turn 45 degrees round its handle and was drawn 9.8 mm into it, its thumb 11.0 mm, the maul's 3.7, the steel pipe's
+    // 1.5): her whole hand is now read as it will be drawn there (body_grip_hand_clear: each finger wrapped, the thumb
+    // at its rest, against the weapon and her main hand), the same reading at the fitted hold, 0.2 mm allowed. That
+    // reading is the thumb's search and the fingers' wraps over again (after the fingers' test, which turns most down);
+    // its cost is logged with the rig's table.
+    constexpr float kPalmKeep = 0.0002f, kPalmSlack = 0.0002f;
+    static int reads = 0, reads_weapon = -1;
+    static double read_most = 0.0;
+    if (reads_weapon != game.weapon) reads = 0, read_most = 0.0, reads_weapon = game.weapon;
+    auto hand_read = [&](const Pose& p) {
+        const auto t0 = std::chrono::steady_clock::now();
+        const float v = body_grip_hand_clear(h, p);
+        reads++;
+        read_most = std::max(read_most, std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count());
+        return v;
+    };
+    // (the rig's try of one turn: 1 held, 0 not; t.held and t.palm0 read first, at the fitted hold)
+    auto try_turn = [&](float r, float p) -> int {
+        int8_t v = 0;
+        float c[5];
+        const Pose turned = turned_on_grip(on, h, r, p);
+        const int m = body_grip_fingers_meeting(h, turned, c);
+        // Session 50 (build 349's runs, vr956: the beam saber's other hand turned 20 degrees across its palm, where its
+        // index and middle fingers still met the hilt, but at once, nearly straight, 0.11 and 0.10 closed where the
+        // fitted hold closed them 0.80, the hand laid flat on the hilt from the eyes): a finger holds the grip in a power
+        // grip only closed round it (Napier 1956), so each finger that closes round it at the fitted hold must meet it
+        // there at least half as closed as there (a slanted grip closes the index less and the little finger more, not
+        // to straight).
+        // Build 351 (build 350's runs, vr991: the handgun's other hand, a palm cupping her main hand under the grip, held
+        // by this to 25 degrees across its palm where its index finger, resting forward under the trigger guard, closed
+        // 0.21 at 45 against 0.45 at the fitted hold, and its wrist bent 60 to 84 degrees to the side, 216-299% of its
+        // range, where at 45 it bent 29 to 35): only a hand closed round a handle as a fist, a grip that turns round its
+        // rod (kGripTurn: the pump and the melee weapons' handles), holds it by its fingers' closing; a palm laid on a
+        // face or cupping under it (the handgun's grip, the submachine gun's and flamethrower's fronts, turned only across
+        // the palm) holds by its palm, its fingers resting where they meet (build 348's test alone).
+        int opened = -1;
+        for (int f = kIndex; f <= kPinky && opened < 0 && g.rod > 0.0f; f++)
+            if ((t.held & (1 << f)) && (m & (1 << f)) && c[f] < 0.5f * t.held_curl[f]) opened = f;
+        const bool fingers = (m & t.held) == t.held && opened < 0;
+        const float palm = fingers ? hand_read(turned) : 1e9f;
+        const float palm_least = std::min(t.palm0, kPalmKeep) - kPalmSlack;
+        v = fingers && palm >= palm_least ? 1 : 0;
+        if (!v && let_go_told < 60) {
+            let_go_told++;
+            static const char* const kName[5] = {"thumb", "index finger", "middle finger", "ring finger", "little finger"};
+            int lost = kIndex;
+            while (lost < kPinky && !((t.held & ~m) & (1 << lost))) lost++;
+            if (fingers)
+                rt_log("VR: frame %d: %s: the %s hand not turned %.0f degrees round the handle, %.0f across the palm: the "
+                       "hand as drawn there would come %.1f mm off the grip and her other hand (below 0: in one; at the "
+                       "fitted hold %.1f)", rt_frame,
+                       weapon_name(game.weapon), h == kLeft ? "left" : "right", r, p, palm * 1000.0f,
+                       t.palm0 * 1000.0f);
+            else if (opened >= 0 && (m & t.held) == t.held)
+                rt_log("VR: frame %d: %s: the %s hand not turned %.0f degrees round the handle, %.0f across the palm: its "
+                       "%s would meet the grip there closed %.2f, under half its %.2f at the fitted hold", rt_frame,
+                       weapon_name(game.weapon), h == kLeft ? "left" : "right", r, p, kName[opened], c[opened],
+                       t.held_curl[opened]);
+            else
+                rt_log("VR: frame %d: %s: the %s hand not turned %.0f degrees round the handle, %.0f across the palm: its "
+                       "%s would not close round the grip there", rt_frame, weapon_name(game.weapon),
+                       h == kLeft ? "left" : "right", r, p, kName[lost]);
+        }
+        return (int)v;
+    };
+    const int r_lo = 9 - (int)std::lround(g.rod / 5.0f), r_hi = 9 + (int)std::lround(g.rod / 5.0f);
+    const int p_lo = 15 - (int)std::lround(g.palm / 5.0f), p_hi = 15 + (int)std::lround(g.palm / 5.0f);
+    // The rig's sweep (SH3_TURN_TABLE=1): every turn in the grip's range tried once the grip is held whole, each row
+    // logged for tools/turntable.py ('1' held, '0' not, '-' outside the range)
+    if (can_try && !t.swept) {
+        t.swept = true;
+        const auto t0 = std::chrono::steady_clock::now();
+        t.held = body_grip_fingers_meeting(h, on, t.held_curl);
+        t.palm0 = hand_read(on);
+        for (int ri = r_lo; ri <= r_hi; ri++)
+            for (int pi = p_lo; pi <= p_hi; pi++)
+                t.holds[ri][pi] = ri == 9 && pi == 15 ? 1 : (int8_t)try_turn((ri - 9) * 5.0f, (pi - 15) * 5.0f);
+        const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        for (int ri = r_lo; ri <= r_hi; ri++) {
+            char row[32];
+            for (int pi = 0; pi < 31; pi++) row[pi] = pi < p_lo || pi > p_hi ? '-' : t.holds[ri][pi] == 1 ? '1' : '0';
+            row[31] = 0;
+            rt_log("VR turn table: hand %d profile %d (%s, %s-handed) row %d: %s (frame %d, the fitted hold %.1f mm off, "
+                   "all tried in %.0f ms)", h, f.profile, weapon_name(game.weapon), h == kLeft ? "right" : "left", ri, row,
+                   rt_frame, t.palm0 * 1000.0f, took);
+        }
+    }
+    // A turn's verdict: the rig's table in play; on the rig, its sweep (-1 before it)
+    auto holds_at = [&](float r, float p) -> int {
+        const int ri = std::clamp((int)std::lround(r / 5.0f) + 9, 0, 18), pi = std::clamp((int)std::lround(p / 5.0f) + 15, 0, 30);
+        if (ri == 9 && pi == 15) return 1;
+        if (sweep) return t.swept ? (t.holds[ri][pi] == 1 ? 1 : 0) : -1;
+        const char* row = table ? table[ri] : nullptr;
+        return row && row[pi] == '1' ? 1 : 0;
+    };
+    // Session 52 (build 354's left-handed run, vr1083 frames 10813-10826: the steel pipe's other hand, its turn going from
+    // -45 degrees round the handle to 5 as the arms were put in the next pose, was drawn at -12 with its thumb 16.0 mm
+    // and its palm 6.2 mm in the pipe: only the turns it went to had been tried, never those it passed on the way, where
+    // its fingers keep their curls): a turn is gone to only along a way (a degree a step) every turn of which holds.
+    auto way_holds = [&](float r, float p) {
+        const float dr = r - t.rod, dp = p - t.palm;
+        const int steps = (int)std::ceil(std::max(std::fabs(dr), std::fabs(dp)));
+        for (int k = 1; k < steps; k++)
+            if (holds_at(t.rod + dr * (float)k / (float)steps, t.palm + dp * (float)k / (float)steps) != 1) return false;
+        return true;
+    };
+    auto weigh = [&](float r, float p, float* fl_out = nullptr, float* dv_out = nullptr) {
+        float fl = 0, dv = 0;
+        if (!ik_wrist_for_pose(h, turned_on_grip(on, h, r, p), fl, dv)) return -1.0f;
+        if (fl_out) *fl_out = fl, *dv_out = dv;
+        // (build 349) the wrist's strain against its range, as the elbow's limit weighs it; a turn past the range
+        // weighs 1000 more, by how far past (its share squared), so one within it is always taken first
+        float share = 0.0f;
+        const float s = ik_wrist_strain(h, fl, dv, &share);
+        return (s >= 0.0f ? s : 1000.0f + share * share) +
+               0.25f * ((r / 45.0f) * (r / 45.0f) + (p / 45.0f) * (p / 45.0f));
+    };
+    struct Cell {
+        float w, r, p;
+    };
+    Cell cells[19 * 31];
+    int n = 0;
+    for (float r = -g.rod; r <= g.rod + 0.01f; r += 5.0f)
+        for (float p = -g.palm; p <= g.palm + 0.01f; p += 5.0f) {
+            const float w = weigh(r, p);
+            if (w < 0.0f) return turned_on_grip(on, h, t.rod, t.palm);  // (no arm solved yet: as it is)
+            if (n < 19 * 31) cells[n++] = Cell{w, r, p};
+        }
+    // Session 55 (build 376's runs, vr1177 and vr1178; vr1144 on build 371): (1) a turn past the wrist's range weighs
+    // 1000 more, so 0.9 of the weight in use was out of reach for any other turn past it: once every turn read past the
+    // range, the turn taken first stayed through every pose (the katana's other hand at -5 degrees round the handle,
+    // taken where it read 61 back and 10 to the side, drawn 71 and 36, 156% of its range, once her collar had turned
+    // toward the grip, where -10 drew 110%; the steel pipe's, the handgun's, the shotgun's and the submachine gun's
+    // taken once each, in the first pose). Past the range, the overshoot alone is weighed as within it. (2) Each turn is
+    // weighed with her arm as drawn at the turn in use, so two turns can each read lighter from the other: vr1144's
+    // katana went between -5 and -10 every frame for 40 frames, vr1178's left-handed steel pipe started 50 degrees
+    // round the handle and came back 1 to 4 frames later at each new pose. So a turn's weight as drawn there, settled
+    // (a quarter of a second at it), stands for it while the hand on its grip and her head stay put (within 2 cm and 5
+    // degrees); a turn gone to is held until it has settled there, with them put; and a lighter turn is gone to only once
+    // it has stood a tenth of a second.
+    {
+        const Vec3 at = on.position - fi.head.position, rod = rotate(on.orientation, Vec3{0, 0, -1}),
+                   palm = rotate(on.orientation, Vec3{1, 0, 0}), fwd = rotate(fi.head.orientation, Vec3{0, 0, -1});
+        const float cos5 = std::cos(5.0f * kPi / 180.0f);
+        if (!t.seen_ref || length(at - t.seen_at) > 0.02f || dot(rod, t.seen_rod) < cos5 ||
+            dot(palm, t.seen_palm) < cos5 || dot(fwd, t.seen_fwd) < cos5)
+            t.seen_ref = true, t.seen_at = at, t.seen_rod = rod, t.seen_palm = palm, t.seen_fwd = fwd, t.n_seen = 0,
+            t.committed = false, t.settled_s = 0, t.n_left = 0, t.put_moved = false;
+    }
+    const bool at_turn = t.set && std::fabs(t.rod - t.rod_to) < 1e-3f && std::fabs(t.palm - t.palm_to) < 1e-3f;
+    t.settled_s = at_turn ? t.settled_s + frame_dt() : 0.0f;
+    auto seen_i = [&](float r, float p) {
+        for (int i = 0; i < t.n_seen; i++)
+            if (std::fabs(t.seen[i].r - r) < 2.5f && std::fabs(t.seen[i].p - p) < 2.5f) return i;
+        return -1;
+    };
+    if (at_turn && t.settled_s >= 0.25f) {
+        t.committed = false;
+        const float w = weigh(t.rod_to, t.palm_to);
+        if (w >= 0.0f) {
+            int i = seen_i(t.rod_to, t.palm_to);
+            if (i < 0 && t.n_seen < 8) i = t.n_seen++;
+            if (i < 0) {
+                for (int j = 1; j < 8; j++) t.seen[j - 1] = t.seen[j];
+                i = 7;
+            }
+            t.seen[i] = SecondTurn::Seen{t.rod_to, t.palm_to, w};
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        const int s = seen_i(cells[i].r, cells[i].p);
+        if (s >= 0) cells[i].w = t.seen[s].w;
+    }
+    // the least weighing turn where her fingers still close round the grip (the fitted hold always: they close there);
+    // (session 57, below) not one left with the hand put
+    auto left_i = [&](float r, float p) {
+        for (int i = 0; i < t.n_left; i++)
+            if (std::fabs(t.left[i].r - r) < 2.5f && std::fabs(t.left[i].p - p) < 2.5f) return i;
+        return -1;
+    };
+    float best = 1e9f, br = 0, bp = 0;
+    for (;;) {
+        int bi = -1;
+        for (int i = 0; i < n; i++)
+            if (cells[i].w < 1e8f && (bi < 0 || cells[i].w < cells[bi].w)) bi = i;
+        if (bi < 0) break;
+        if (holds_at(cells[bi].r, cells[bi].p) == 1 && way_holds(cells[bi].r, cells[bi].p) &&
+            left_i(cells[bi].r, cells[bi].p) < 0) {
+            best = cells[bi].w, br = cells[bi].r, bp = cells[bi].p;
+            break;
+        }
+        cells[bi].w = 1e9f;
+    }
+    float now_w = weigh(t.rod_to, t.palm_to);
+    const int now_s = seen_i(t.rod_to, t.palm_to);
+    if (now_s >= 0) now_w = t.seen[now_s].w;
+    // (session 55, above: past the range, the overshoot weighed alone; a lighter turn stood a tenth of a second; none
+    // while a turn gone to settles with the hand put)
+    // Session 55 (build 377's runs, vr1223 frame 10812: the left-handed steel pipe's other hand, settled at -45 round
+    // the handle where it was drawn within its range, 51%, went to -15 where it read lighter from there, 0.06, and was
+    // drawn past its range, 1001.6, before it went back): a turn settled within the wrist's range, with the hand put,
+    // moves only to a turn drawn lighter, never on a reading from elsewhere.
+    // Session 57 (build 390's release runs, her hands still from the take on: vr1310's katana went from -10 round the
+    // handle, settled past the range (1001.73), to -5, read 1001.12 from there and drawn 1002.38 (156% of the range),
+    // and back 27 frames later; vr1311's left-handed handgun from 0 to -10 across the palm, read 1002.31 against 1003.68
+    // drawn, then back and over again; build 389's vr1301 katana and vr1302 handgun the same): a turn settled past the
+    // wrist's range, with the hand put, moves on only to a turn drawn lighter or to one that reads within the range from
+    // there, never to another past it on a reading from elsewhere.
+    // Session 57 (build 391's release runs: vr1387's left-handed handgun stayed at its fitted hold, taken where it read
+    // lightest with her free arm, through every picture, 217 to 238% of the wrist's range, where -10 degrees across the
+    // palm read 1002.31 once her arm was on the grip and was drawn 1004.12, 180 to 203%, as build 386 left it, vr1238;
+    // build 390 went there, then back on the fitted hold's weight taken 23 frames after the take, 1003.68, her arm not
+    // yet settled there, 1005.09 once it was, and over again, vr1311): with the hand put, a turn settled past the wrist's
+    // range is left once, for the turn that reads lightest from there (or within the range), and a turn left is never
+    // gone back to, so the hand never turns to and fro (build 390's vr1310 katana: -10, then -5 on a reading, drawn 156%
+    // of the range, then back). A turn settled within the range stays (session 55, above). As the hand or her head
+    // moves, every turn is read afresh, as before.
+    float a = best, b = now_w;
+    if (a >= 1000.0f && b >= 1000.0f) a -= 1000.0f, b -= 1000.0f;
+    const bool settled_past = now_s >= 0 && now_w >= 1000.0f;
+    const bool lighter = b >= 0.0f && a < b * 0.9f - 0.02f && (now_s < 0 || (settled_past && !t.put_moved));
+    t.better_s = lighter && !t.committed ? t.better_s + frame_dt() : 0.0f;
+    if (!t.set || t.better_s >= 0.1f) {
+        // (logged 40 times a weapon: session 50, vr949's every-weapon run had used up 80 for the run by the shotgun)
+        static int told = 0, told_weapon = -1;
+        if (told_weapon != game.weapon) told = 0, told_weapon = game.weapon;
+        if (told < 40 && (std::fabs(br - t.rod_to) >= 4.9f || std::fabs(bp - t.palm_to) >= 4.9f || !t.set)) {
+            told++;
+            float fl0 = 0, dv0 = 0, fl1 = 0, dv1 = 0;
+            weigh(0.0f, 0.0f, &fl0, &dv0);
+            weigh(br, bp, &fl1, &dv1);
+            rt_log("VR: frame %d: %s: the %s hand turned on its grip %.0f degrees round the handle, %.0f across the "
+                   "palm: its wrist toward the palm %.0f, to the side %.0f (at the fitted hold %.0f, %.0f); weighing "
+                   "%.2f (%s) against %.2f at %.0f, %.0f%s", rt_frame,
+                   weapon_name(game.weapon), h == kLeft ? "left" : "right", br, bp, fl1, dv1, fl0, dv0, best,
+                   seen_i(br, bp) >= 0 ? "as drawn there" : "read from here", now_w, t.rod_to, t.palm_to,
+                   sweep ? " (the rig's sweep)" : "");
+        }
+        if (t.set && (std::fabs(br - t.rod_to) >= 2.5f || std::fabs(bp - t.palm_to) >= 2.5f)) {
+            if (now_s >= 0) t.put_moved = true;
+            if (t.n_left < 8) t.left[t.n_left++] = SecondTurn::Seen{t.rod_to, t.palm_to, now_w};
+        }
+        t.rod_to = br, t.palm_to = bp, t.set = true, t.committed = true, t.better_s = 0.0f, t.settled_s = 0.0f;
+    }
+    // Session 56 (the rig only): SH3_TURN_FLIP="N:r1,p1:r2,p2" sends the other hand to turn 1, then every N frames to
+    // turn 2 and back, while it holds the grip whole, whatever they weigh (the thumb through a long turn, as in vr1223;
+    // checks1226.sh). Turns the table holds only: it does not test them.
+    static const char* const flip_env = std::getenv("SH3_TURN_FLIP");
+    if (flip_env) {
+        static int fn = -1;
+        static float f1r = 0, f1p = 0, f2r = 0, f2p = 0;
+        if (fn < 0 && std::sscanf(flip_env, "%d:%f,%f:%f,%f", &fn, &f1r, &f1p, &f2r, &f2p) != 5) fn = 0;
+        if (fn > 0 && held_frames >= 12) {
+            const bool second = ((held_frames - 12) / fn) % 2 == 1;
+            t.rod_to = second ? f2r : f1r, t.palm_to = second ? f2p : f1p, t.set = true;
+        }
+    }
+    // (session 52: along the straight way to it, which way_holds tried, 120 degrees a second)
+    const float step = 120.0f * frame_dt();
+    const float dr = t.rod_to - t.rod, dp = t.palm_to - t.palm, len = std::sqrt(dr * dr + dp * dp);
+    const float k = len > step ? step / len : 1.0f;
+    t.rod += dr * k, t.palm += dp * k;
+    t.moving = len * k > 1e-3f;
+    return turned_on_grip(on, h, t.rod, t.palm);
+}
+
 // The weapon placed for this frame: its frame, held back from walls (its probes, sh3vr_body.cpp), and the hands posed
 // round it (the owner: "the hand positions and grip points on weapons should feel natural and native").
 void place_weapon() {
     const int mh = main_hand(), oh = off_hand();
     hand_role[0] = hand_role[1] = 0;
     native_shown[0] = native_shown[1] = -1;
+    seed_natives();  // (session 56: the grips known before they are read)
+    shape_hand_frames(game.weapon == placed_weapon ? placed_frames + 1 : 0);  // (session 56, the rig's withheld shape)
     build_frame(wf, two_w > 0.001f);
     // (0.1.8: how long it has been in the hand, for its own shape: combat_weapon_mesh)
     if (wf.placed && game.weapon == placed_weapon) placed_frames++;
-    else placed_frames = 0, placed_weapon = wf.placed ? game.weapon : -1;
+    else placed_frames = 0, placed_weapon = wf.placed ? game.weapon : -1, placed_at = now;
+    shape_hand_frames(placed_frames);
     // The weapon's line as the controller holds it: the probes look along it for the world.
     reach_valid = false;
     if (wf.placed) {
@@ -2647,9 +3603,14 @@ void place_weapon() {
     // Taking and letting go eased (two_w): the hand from its controller's place onto the grip and back.
     const bool two = two_w > 0.001f && hd.second && hands[oh].valid;
     Pose on;
-    bool native_on = false;
+    bool native_on = false, fit_known = false;
+    Pose on_fit;  // (session 58: the other hand at its fitted hold before its turn on the grip, second_turned)
     Vec3 pull_want{};
     float past = 0;
+    // (a take that goes onto the grip at once for the rest of that take: below, by its grip past her arm's reach, and
+    // where the hand's pose is eased, by her palm in the weapon)
+    static bool took_at_once = false;
+    if (!two || !hands[oh].on_foregrip) took_at_once = false;
     // 0.1.11 (owner 193, a player's headset video: her hand beside the gun; that player's log: the right controller past
     // her arm's reach over 200 times, the rig's never): with her main hand's bone on its grip past her arm's reach from her
     // shoulder (the arm as last solved), her hand stayed at the arm's end and the weapon at the controller, apart. The
@@ -2698,13 +3659,95 @@ void place_weapon() {
             on = hand_round(oh, frame_point(wf, at), frame_dir(wf, sh->rod), frame_dir(wf, sh->palm));
         } else if (no && native_pose(oh, *no, wf.fwd * -(pump * kUnitsPerMetre) + second_offset(wf) + second_nudge(wf.profile), np))
             on = np, native_on = true;
-        else
-            on = second_hand_pose(wf, oh, second_fit(wf.profile));
+        else {  // (0.1.12, session 49: turned on its grip as far as its wrist needs, second_turned)
+            on_fit = second_hand_pose(wf, oh, second_fit(wf.profile));
+            on = second_turned(wf, oh, on_fit);
+            fit_known = true;
+        }
         // Her other hand's bone on the grip past her arm's reach from her shoulder (the arm as last solved): the weapon
         // and both hands held back toward that shoulder by what the arm lacks (at most 20 cm), in with the take, so the
         // hand closes on the grip instead of staying at the arm's end beside it.
         Vec3 axes[3], bone, shoulder;
         float reach = 0;
+        // (session 52: where the hand would hold the grip before the weapon is held back, for her collar to reach
+        // toward when it is past her reach: sh3vr_ik.cpp arm_to)
+        if (hands[oh].on_foregrip) ik_reach_want(oh, Pose{on.position + main_pull, on.orientation});
+        // Session 52 (owners 222-224, the brief's section 6: "Sliding secondary grips where mechanically appropriate",
+        // "Correct handling of moving weapon components, including the shotgun pump"): her other hand on a pump past her
+        // arm's reach (after her collar's own reach, above) slides back along the pump toward her, as far as the pump
+        // has room: the part the second grip is on (its capsule nearest the grip's point, kShapes), her fist's centre
+        // kept 1.5 cm in from the pump's rear end (the game's own fist rides it 1.7 cm in) and a fist's width (8.5 cm)
+        // from her main fist. In vr1086 (build 356) the shotgun's pump stayed 9.6 to 15.0 cm past her reach with her
+        // collar turned; a hand slid further, onto the receiver, would leave the pump as the player works it. Along the
+        // pump's own line her palm keeps its distance from it. The slide is eased; letting go it eases back.
+        {
+            static float slide_drawn = 0;
+            static Vec3 slide_u{};  // (model units: along the part toward the muzzle)
+            static int slide_profile = -1, slide_told = 0, slide_last = -100;
+            if (slide_profile != wf.profile) slide_drawn = 0, slide_u = Vec3{}, slide_profile = wf.profile;
+            float slide_want = 0, slide_room = 0, slide_need = 0;
+            Vec3 axes_s[3], bone_s, shoulder_s;
+            float reach_s = 0;
+            if (hands[oh].on_foregrip && !native_on && !other_surface(wf) && reload_second_is_pump() && wf.shape &&
+                wf.shape->n > 0 && ik_hand_bone_for_pose(oh, on, axes_s, bone_s) &&
+                ik_arm_reach(oh, shoulder_s, reach_s)) {
+                const Vec3 sp = second_point(wf);
+                int part = -1;
+                float part_d = 1e9f;
+                for (int i = 0; i < wf.shape->n; i++) {
+                    const Cap& c = wf.shape->c[i];
+                    const float d = seg_seg(sp, sp, c.a, c.b) - c.r;
+                    if (d < part_d) part_d = d, part = i;
+                }
+                if (part >= 0 && part_d * wf.scale < 0.03f) {
+                    const Cap& c = wf.shape->c[part];
+                    const float len = length(c.b - c.a);
+                    if (len > 1e-3f) {
+                        Vec3 u = (c.b - c.a) * (1.0f / len);
+                        if (dot(u, wf.fwd) < 0) u = u * -1.0f;
+                        const float rear = std::min(dot(c.a, u), dot(c.b, u));
+                        const float per_m = 1.0f / std::max(wf.scale, 1e-6f);
+                        // Session 58 (vr1522, build 405: the shotgun's pump hand turned on its grip -20 degrees round
+                        // it and 25 across its palm, slid back its whole 4.5 cm, its palm 5.3 mm into the receiver,
+                        // where build 392's, slid as far at its fitted hold, stayed 0.4 mm off): the room kept behind
+                        // her fist is the fitted hold's; a turn on the grip swings her hand further back along the pump
+                        // (its knuckles and heel, body_palm_points), and the slide keeps that much more
+                        float swung = 0.0f;
+                        if (fit_known) {
+                            Vec3 pa[18], pb[18];
+                            const int na = body_palm_points(oh, on_fit, pa), nb = body_palm_points(oh, on, pb);
+                            float ba = 1e9f, bb = 1e9f;
+                            for (int k = 0; k < na; k++) ba = std::min(ba, dot(model_of(wf, pa[k]), u));
+                            for (int k = 0; k < nb; k++) bb = std::min(bb, dot(model_of(wf, pb[k]), u));
+                            if (na > 0 && nb > 0) swung = std::max(0.0f, ba - bb);
+                        }
+                        const float to_rear = dot(sp, u) - rear - 0.015f * per_m - swung,
+                                    to_main = dot(sp - wf.palm, u) - 0.085f * per_m;
+                        slide_room = std::max(0.0f, std::min(to_rear, to_main)) * wf.scale;
+                        slide_u = u;
+                        const Vec3 ut = frame_dir(wf, u), d = bone_s + main_pull - shoulder_s;
+                        const float fit = reach_s - 0.01f, dl = length(d);
+                        if (dl > fit) {
+                            const float du = dot(d, ut), disc = du * du - dl * dl + fit * fit;
+                            slide_need = disc >= 0 ? du - std::sqrt(disc) : du;
+                            slide_want = std::clamp(slide_need, 0.0f, slide_room);
+                        }
+                    }
+                }
+            }
+            slide_drawn += (slide_want - slide_drawn) * ease_of(12.0f);
+            if (slide_drawn < 0.0005f && slide_want <= 0) slide_drawn = 0;
+            if (slide_drawn > 0 && length(slide_u) > 0.5f) {
+                on.position = on.position - frame_dir(wf, slide_u) * slide_drawn;
+                if (slide_want > 0.005f && slide_told < 30 && rt_frame - slide_last > 60) {
+                    slide_told++, slide_last = rt_frame;
+                    rt_log("VR: frame %d: the %s hand slid back along %s's pump %.1f cm (eased, at %.1f) toward her: its "
+                           "grip %.1f cm past her arm's reach, the pump's room %.1f cm", rt_frame,
+                           oh == kLeft ? "left" : "right", weapon_name(game.weapon), slide_want * 100.0f,
+                           slide_drawn * 100.0f, slide_need * 100.0f, slide_room * 100.0f);
+                }
+            }
+        }
         // (only while the grip is held: letting go, the weapon turns back to the main hand's aim, its grip away from
         // the other hand: vr196's short pulls on the let-go)
         if (hands[oh].on_foregrip && ik_hand_bone_for_pose(oh, on, axes, bone) && ik_arm_reach(oh, shoulder, reach)) {
@@ -2712,16 +3755,109 @@ void place_weapon() {
             const float d = length(to), fit = reach - 0.01f;
             if (d > fit && d > 0.05f) {
                 past = d - fit;
+                // Session 52: the least the weapon is moved for her hand to reach its grip (both hands move with it):
+                // straight back toward her shoulder by what her arm lacks, as 0.1.11 held it, unless that brings her
+                // main hand's grip nearer her eyes than at the controller, or 30 cm, the nearer of the two. Held straight
+                // back up to 20 cm (vr1086, build 356) her main hand came so near her eyes that her main elbow found
+                // almost no place clear of them, bent 127 degrees, and her main wrist folded 88 to 118 degrees, 314 to
+                // 440% of its range (0.1.11's bent 70 to 91); held back no nearer them (vr1088 and vr1089, build 357)
+                // her main wrist bent 39 to 63 degrees, but her pump hand stayed 3 to 17 cm short of the pump. So the
+                // weapon goes round her eyes instead: to the place nearest the controllers where her arm reaches the
+                // grip and her main hand is no nearer her eyes, on the circle where her reach round her shoulder meets
+                // that distance round her eyes (or the eyes' sphere's own nearest point, if her arm reaches it).
                 Vec3 back = to * ((fit - d) / d);
+                {
+                    const Vec3 eye = fi.head.position, mo = hands[mh].shown.position + main_pull;
+                    const float d0 = length(hands[mh].shown.position - eye), lim = std::min(d0, kMainEyesNear);
+                    // the weapon's move P: her reach |P - A| <= fit (A = -to), her eyes |P - B| >= lim (B = eye - mo)
+                    const Vec3 A = to * -1.0f, B = eye - mo;
+                    if (length(back - B) < lim) {
+                        Vec3 best{};
+                        float best_n = 1e9f;
+                        const Vec3 ab = B - A;
+                        const float dd = length(ab);
+                        if (dd > 1e-5f && dd < fit + lim && dd > std::fabs(fit - lim)) {
+                            const Vec3 nrm = ab * (1.0f / dd);
+                            const float x = (dd * dd + fit * fit - lim * lim) / (2.0f * dd);
+                            const Vec3 c = A + nrm * x;
+                            const float rho = std::sqrt(std::max(0.0f, fit * fit - x * x));
+                            Vec3 w = c * -1.0f;
+                            w = w - nrm * dot(w, nrm);
+                            const float wl = length(w);
+                            // (the controllers' place on the circle's axis, every point of it as near: one taken)
+                            Vec3 wd = wl > 1e-6f ? w * (1.0f / wl) : cross(nrm, Vec3{0, 1, 0});
+                            if (length(wd) < 1e-3f) wd = cross(nrm, Vec3{1, 0, 0});
+                            const Vec3 p = c + normalized(wd) * rho;
+                            if (length(p) < best_n) best = p, best_n = length(p);
+                        }
+                        const float bl = length(B);
+                        if (bl > 1e-5f) {
+                            const Vec3 q = B * ((bl - lim) / bl);  // (the eyes' sphere's point nearest the controllers)
+                            if (length(q - A) <= fit && length(q) < best_n) best = q, best_n = length(q);
+                        }
+                        static int eyes_told = 0, eyes_last = -100;
+                        const bool tell = eyes_told < 30 && rt_frame - eyes_last > 60;
+                        if (tell) eyes_told++, eyes_last = rt_frame;
+                        if (best_n < 1e8f) {
+                            if (tell)
+                                rt_log("VR: frame %d: %s held %.1f cm round her eyes: straight back %.1f cm would bring her "
+                                       "main hand's grip nearer them than %.0f cm (%.0f at the controller)", rt_frame,
+                                       weapon_name(game.weapon), best_n * 100.0f, length(back) * 100.0f, lim * 100.0f,
+                                       d0 * 100.0f);
+                            back = best;
+                        } else if (tell)
+                            rt_log("VR: frame %d: %s held straight back %.1f cm: no place within her reach keeps her main "
+                                   "hand's grip %.0f cm from her eyes", rt_frame, weapon_name(game.weapon),
+                                   length(back) * 100.0f, lim * 100.0f);
+                    }
+                }
                 const float n = length(back);
-                if (n > kReachPullMax) back = back * (kReachPullMax / n);
-                pull_want = back * two_w;
+                if (n > kReachPullMax) {
+                    back = back * (kReachPullMax / n);
+                    // (session 52: a hold back at its most leaves her hand short of the grip by the rest; logged)
+                    static int capped_told = 0, capped_last = -10;
+                    if (capped_told < 20 && rt_frame - capped_last > 30) {
+                        capped_told++, capped_last = rt_frame;
+                        rt_log("VR: frame %d: %s held back toward her at its most (%.0f cm): the %s hand's second grip "
+                               "%.1f cm past her arm's reach, so her hand stays %.1f cm short of it", rt_frame,
+                               weapon_name(game.weapon), kReachPullMax * 100.0f, oh == kLeft ? "left" : "right",
+                               past * 100.0f, (n - kReachPullMax) * 100.0f);
+                    }
+                }
+                // Session 52: build 355 held the weapon back only as far as her main wrist then bent no further past its
+                // range than at the controller (ik_wrist_for_pose); in its runs (vr1084) the shotgun drifted 1.6 to 9.8
+                // cm back and forth with both controllers still (that wrist read from her arm as last solved, which the
+                // hold back itself moves) and her other hand stayed 3.5 to 15.9 cm short of the pump: taken out. Her
+                // collar reaches toward the grip first now (ik_reach_want, above), and on a pump her hand slides back
+                // along it (above), so less is held back.
+                // Session 57 (build 386's vr1286: the shotgun's pump taken at frame 8274 12.4 cm past her arm's reach,
+                // the flamethrower's grip at 12673 8.2 cm past it): held back only by the take's share (two_w), her arm
+                // fell short of the eased hand and her hand was drawn 7.5 to 9.5 cm short of it, her palm 15.6 mm in the
+                // shotgun, out only 15 frames later. A take whose grip is past her reach goes onto the grip at once
+                // (below), the weapon held back by all her arm lacks at once with it.
+                if (two_w < 0.999f && !took_at_once) {
+                    took_at_once = true;
+                    static int reach_told = 0;
+                    if (reach_told < 40) {
+                        reach_told++;
+                        rt_log("VR: frame %d: %s's second grip taken at once (eased %.2f): its grip %.1f cm past her arm's "
+                               "reach, the weapon held back %.1f cm with it", rt_frame, weapon_name(game.weapon), two_w,
+                               past * 100.0f, length(back) * 100.0f);
+                    }
+                }
+                pull_want = back * (took_at_once ? 1.0f : two_w);
             }
         }
     }
     {
         const float a = length(pull_want), b = length(reach_pull);
-        reach_pull = lerp(reach_pull, pull_want, ease_of(a > b ? 18.0f : 10.0f));
+        // 0.1.12 (owners 216-217: "Both hands must remain naturally attached to the weapon during movement and
+        // rotation"; ROCK and godot-xr-tools hold the second hand on the weapon each frame): while the other hand holds
+        // its grip the weapon is held back at once by what that arm lacks (pull_want comes in with the take's share,
+        // two_w, so the take is still eased); eased over about 55 ms (18 a second) its hand stayed up to 5 cm off
+        // its grip at the arm's end while the arms reached out at a metre a second. Letting go it still eases back.
+        if (two && hands[oh].on_foregrip) reach_pull = pull_want;
+        else reach_pull = lerp(reach_pull, pull_want, ease_of(a > b ? 18.0f : 10.0f));
         if (a < 1e-4f && length(reach_pull) < 0.001f) reach_pull = Vec3{};
         const bool pulling = length(reach_pull) > 0.005f;
         if (pulling && !reach_pulled)
@@ -2739,12 +3875,53 @@ void place_weapon() {
             on.position = on.position + all;
         }
     }
+    // Session 56 (build 386's vr1286, the submachine gun's second grip taken at frame 8874 with the controller on the
+    // grip, 0.0 cm from it, but turned as the player's hand was: the hand eased round onto its turn on the grip, her palm
+    // 14.3 mm in the gun at first, out only 10 frames later): a hand taking hold goes onto the grip at once where its
+    // eased pose would put her palm or the skin round her knuckles in the weapon (body_grip_palm_clear, her fingers as
+    // drawn) and her whole hand on the grip would lie clearer (body_grip_hand_clear, as the grip is drawn), and stays
+    // on it for the rest of that take; elsewhere it eases on as before. Letting go eases off as before. (Session 57: a
+    // take with its grip past her arm's reach goes on at once too, above.)
+    // Session 59 (build 412's vr1548, the left-handed beam saber's other hand taking the hilt: eased round onto its turn
+    // there, her thumb as its grasp laid it and the skin round its root 12 to 18 mm in the hilt for 6 frames, her palm
+    // with them up to 11.6; the test above poses her thumb straight along her palm and read none of it, and her whole
+    // hand on the grip, read against her main hand too, may lie no clearer by that reading than her palm eased): her hand
+    // is read as it will be drawn there as well (body_drawn_hand_clear: its fingers and thumb as drawn last frame), each
+    // reading against the same reading of it on the grip, and a hand found in the weapon as drawn while it eased (the
+    // frame before, body_easing_drawn_clear, its thumb as the grasp laid it) goes on at once.
+    two_at_once = false;
     if (two) {
-        if (two_w >= 0.999f) hands[oh].shown = on;
+        if (two_w >= 0.999f || took_at_once) hands[oh].shown = on;
         else {
             const Pose from = hands[oh].shown;
             hands[oh].shown = Pose{lerp(from.position, on.position, two_w), q_mix(from.orientation, on.orientation, two_w)};
+            if (hands[oh].on_foregrip && weapon_mesh_on()) {
+                const float eased = body_grip_palm_clear(oh, hands[oh].shown, hands[oh].curl);
+                const float drawn = body_drawn_hand_clear(oh, hands[oh].shown);
+                const float late = body_easing_drawn_clear(oh);
+                const float held = eased < -0.0005f || drawn < -0.0005f ? body_grip_hand_clear(oh, on) : 1e9f;
+                const float held_palm = eased < -0.0005f ? body_grip_palm_clear(oh, on, hands[oh].curl) : 1e9f;
+                const float held_drawn = drawn < -0.0005f ? body_drawn_hand_clear(oh, on) : 1e9f;
+                const bool palm_in = eased < -0.0005f && (held > eased || held_palm > eased + 0.0005f);
+                const bool drawn_in = drawn < -0.0005f && (held > drawn || held_drawn > drawn + 0.0005f);
+                const bool late_in = late < -0.0005f;
+                if (palm_in || drawn_in || late_in) {
+                    took_at_once = true;
+                    hands[oh].shown = on;
+                    static int told = 0;
+                    if (told < 40) {
+                        told++;
+                        auto mm = [](float v) { return v > 1e8f ? 99.9f : v * 1000.0f; };
+                        rt_log("VR: frame %d: %s's second grip taken at once (eased %.2f, her palm or knuckles would be %.1f mm "
+                               "off it, her hand as drawn %.1f, as drawn the frame before %.1f; on the grip her hand %.1f mm "
+                               "off, her palm %.1f, as drawn %.1f; by %s)", rt_frame, weapon_name(game.weapon), two_w,
+                               mm(eased), mm(drawn), mm(late), mm(held), mm(held_palm), mm(held_drawn),
+                               palm_in ? "her palm" : drawn_in ? "her hand as drawn" : "her hand as drawn the frame before");
+                    }
+                }
+            }
         }
+        two_at_once = took_at_once && hands[oh].on_foregrip;
         if (native_on && two_w >= 0.5f && !finger_drawn(wf.profile)) native_shown[oh] = native_group_of(wf.profile, oh);
         if (hands[oh].on_foregrip || two_w >= 0.5f) hand_role[oh] = 2;
         // The rig's record (session 13, the owner: "be sure two hand grip works/looks smoothly on all guns/weapons"):
@@ -2780,6 +3957,42 @@ void place_weapon() {
         hands[oh].shown = on_part;
         native_shown[oh] = -1;
         if (reload_held_part(oh) < 0) hand_role[oh] = 3;
+    }
+    // 0.1.12 (owner 207's brief, section 9) the rig's grip debug view: the weapon's frame at its palm point (white;
+    // its right red, its top green, 8 cm, its barrel or blade blue, 15 cm), its tip (red), the second grip's point
+    // (blue), and where each hand is put (yellow the main hand's, cyan the other's)
+    if (grip_debug()) {
+        if (wf.placed) {
+            const Vec3 o = wf.base;
+            grip_debug_dot(o, 0xffffff);
+            grip_debug_line(o, o + rotate(wf.turn, {0.08f, 0, 0}), 0xff3030);
+            grip_debug_line(o, o + rotate(wf.turn, {0, 0.08f, 0}), 0x30ff30);
+            grip_debug_line(o, o + rotate(wf.turn, {0, 0, -0.15f}), 0x3060ff);
+            grip_debug_dot(frame_point(wf, wf.hold->tip), 0xff3030);
+            if (wf.hold->second) grip_debug_dot(frame_point(wf, second_point(wf)), 0x3060ff);
+        }
+        if (hands[mh].valid) grip_debug_dot(hands[mh].shown.position, 0xffd000);
+        if (hands[oh].valid) grip_debug_dot(hands[oh].shown.position, 0x00e0ff);
+        // Session 45 (the brief's section 9: the collision proxies): the weapon's capsules (shape_caps: its parts as
+        // her fingers and the probes take them; where its measured shape is loaded, sh3vr_shape.cpp, that is what her
+        // fingers stop on, not drawn here), dark red with a dot at each end; each hand's palm and finger capsules as
+        // drawn (body_hand_capsules: what the other hand's fingers keep out of), grey
+        if (wf.placed) {
+            Cap caps[kCapMax];
+            const int nc = shape_caps(wf, caps);
+            for (int i = 0; i < nc; i++) {
+                const Vec3 a = frame_point(wf, caps[i].a), b = frame_point(wf, caps[i].b);
+                grip_debug_line(a, b, 0xa02020);
+                grip_debug_dot(a, 0xa02020);
+                grip_debug_dot(b, 0xa02020);
+            }
+        }
+        for (int h = 0; h < 2; h++) {
+            Vec3 ha[18], hb[18];
+            float hr[18];
+            const int nh = body_hand_capsules(h, ha, hb, hr, 18);
+            for (int i = 0; i < nh; i++) grip_debug_line(ha[i], hb[i], 0x808080);
+        }
     }
     fit_step();  // (the PC rig's grip fit, SH3_GRIP_FIT=1; nothing otherwise)
 }
@@ -3481,7 +4694,16 @@ bool hand_depth(int h, HandDepth& d, std::vector<Vec3>* pts) {
     const HandMesh& hm = hand_mesh[h];
     if (!hm.bones || hm.v.empty() || hm.frame != mesh_held_frame || hm.frame < rt_frame - 2) return false;
     Aff iH;
-    if (!inverse(mesh_held, iH) || length(mesh_held.t - hm.wrist) > 0.35f * kUnitsPerMetre) return false;
+    // (session 58, vr1508: the held bone's origin can lie far from either hand, the shotgun's bone 1 about 0.55 m off her
+    // main hand on its stock, so that hand was never measured, its anchor's parts and every check of its skin empty;
+    // the hand within 0.35 m of the nearest of the bone's origin, the main grip and the second grip)
+    auto off_grip = [&](Vec3 m) { return length(mul(mesh_held.r, m) + mesh_held.t - hm.wrist); };
+    float near_grip = length(mesh_held.t - hm.wrist);
+    if (wf.hold) {
+        near_grip = std::min(near_grip, off_grip(wf.palm));
+        if (wf.hold->second) near_grip = std::min(near_grip, off_grip(wf.hold->second_at));
+    }
+    if (!inverse(mesh_held, iH) || near_grip > 0.35f * kUnitsPerMetre) return false;
     d.frame = hm.frame;
     for (size_t i = 0; i < hm.v.size(); i++) {
         const Vec3& v = hm.v[i];
@@ -3683,6 +4905,135 @@ void settle_heel() {
            best_D.z, steps, heel_moved[p][m] * wf.scale * 1000.0f, best * 1000.0f);
 }
 
+// Session 57 (owner 242's brief, sections 9 and 10: grip anchors drawn, errors measured, "less than 5 mm ... 3
+// degrees"): her main hand as drawn against its anchor, in the weapon's model, right-handed (a left hand mirrored into
+// it): her knuckles as drawn against where the anchor lays them (mm: an arm not reaching its target shows here), her
+// knuckles' line against the grip's line, her hand's along axis against the barrel seen from above (degrees), and each
+// part's nearest to the weapon (hand_parts_text). The rig logs it every 30 frames held (at most 900 lines) and 20
+// frames after an SH3_ANCHOR entry takes effect; the grip debug view draws the anchor (magenta: her fist's centre and
+// the grip's line through it; pink: her knuckles' line where the anchor lays it).
+const std::vector<Vec3>* ref_of(int p);      // (the game's own hand, SH3_FIT_REF: below)
+const std::vector<int>* ref_parts_of(int p);  // ... each vertex's part
+// Session 58 (the rig; vr1507-1512: no anchor tried laid her fingers round the flamethrower's grip, closed on nothing or
+// flat along it, where build 392's fitted place held it): her main hand's place as drawn read as an anchor would lay it,
+// every 30 frames held: her index knuckle in the model, and the turn and tilt anchor_to_model's frames give (the palm's
+// normal about the grip's line, then the knuckles' line about the palm's normal), less the player's move in her hand. On
+// an anchor it reads that anchor back; with SH3_ANCHOR_OFF=1, the fitted places as anchors (converged on, owner 233).
+static void place_as_anchor_check() {
+#if !defined(__ANDROID__)
+    static const bool rig = std::getenv("QUEST_SIM_SCRIPT") != nullptr;
+    static int told = 0, last = -100;
+    if (!rig || told >= 300 || rt_frame - last < 30 || !wf.hold || wf.mirror || kHolds[wf.profile].fist) return;
+    const int mh = main_hand();
+    if (!hands[mh].valid || !her_hands[kRight].valid) return;
+    const Pose& g = hands[mh].shown;
+    auto at = [&](Vec3 l) { return model_of(wf, g.position + rotate(g.orientation, l)); };
+    Vec3 a[3], e[3];
+    anchor_hand_axes(a[0], a[1], a[2]);
+    const Vec3 o = at({0, 0, 0});
+    for (int i = 0; i < 3; i++) e[i] = normalized(at(a[i] * 0.05f) - o);
+    const Vec3 k = at(her_hands[kRight].f[kIndex].knuckle) - in_hand_shift(wf.profile);
+    Vec3 b1, b2, b3;
+    anchor_weapon_axes(wf, b1, b2, b3);
+    const float t = std::atan2(dot(e[2], b2), dot(e[2], b3));
+    const Vec3 c2 = b2 * std::cos(t) - b3 * std::sin(t);
+    const float s = std::atan2(-dot(e[0], c2), dot(e[0], b1));
+    told++, last = rt_frame;
+    rt_log("VR: frame %d: the %s's place read as an anchor (%s): her index knuckle %.1f %.1f %.1f, turned %.1f, tilted "
+           "%.1f (SH3_ANCHOR=%d:%.1f,%.1f,%.1f,%.1f,%.1f)", rt_frame, weapon_name(game.weapon),
+           anchor_of(wf.profile) ? "its anchor" : "its fitted place", k.x, k.y, k.z, t * 57.29578f, s * 57.29578f, wf.profile, k.x,
+           k.y, k.z, t * 57.29578f, s * 57.29578f);
+#endif
+}
+void anchor_check() {
+    if (!wf.placed || wf.profile < 0 || view_mode != ViewMode::kFirstPerson || !in_hand) return;
+    place_as_anchor_check();
+    const GripAnchor* a = anchor_of(wf.profile);
+    if (!a) return;
+    const int mh = main_hand();
+    const HerHand& hh = her_hands[kRight];
+    const Vec3 C = anchor_centre(wf, *a);
+    Vec3 pk[4];  // her knuckles where the anchor lays them (model units, right-handed): index, middle, ring, little
+    for (int k = 0; k < 4; k++) pk[k] = C + anchor_to_model(wf, *a, hh.f[kIndex + k].knuckle) * (1.0f / wf.scale);
+    if (grip_debug()) {
+        const Vec3 b1 = normalized(wf.hold->rod);
+        auto M = [&](Vec3 p) { return frame_point(wf, mirrored_point(wf, p)); };
+        grip_debug_dot(M(a->knuckle), 0xff00ff);
+        grip_debug_line(M(a->knuckle - b1 * 25.0f), M(a->knuckle + b1 * 25.0f), 0xff00ff);
+        grip_debug_line(M(pk[0]), M(pk[3]), 0xff80ff);
+    }
+#if !defined(__ANDROID__)
+    static const bool rig = std::getenv("QUEST_SIM_SCRIPT") != nullptr;
+    if (!rig) return;
+    static int told = 0, last = -100;
+    const bool fresh = anchor_set_frame >= 0 && rt_frame - anchor_set_frame == 20;
+    if (told >= 900 || (!fresh && rt_frame - last < 30)) return;
+    const HandMesh& hm = hand_mesh[mh];
+    Aff iH;
+    if (!hm.bones || hm.frame != mesh_held_frame || hm.frame < rt_frame - 2 || !inverse(mesh_held, iH)) return;
+    auto to_model = [&](Vec3 v) { return mirrored_point(wf, mul(iH.r, v) + iH.t); };
+    Vec3 dk[4];
+    float worst = 0.0f;
+    for (int k = 0; k < 4; k++) {
+        dk[k] = to_model(hm.knuckle[k]);
+        worst = std::max(worst, length(dk[k] - pk[k]) * wf.scale * 1000.0f);
+    }
+    const Vec3 dw = to_model(hm.wrist);
+    Vec3 b1, b2, b3;
+    anchor_weapon_axes(wf, b1, b2, b3);
+    const float line_deg = std::acos(std::clamp(dot(normalized(dk[0] - dk[3]), b1), -1.0f, 1.0f)) * 57.29578f;
+    Vec3 al = dk[1] - dw;
+    al = normalized(al - b1 * dot(al, b1));
+    const float along_deg = std::atan2(dot(al, b3), dot(al, b2)) * 57.29578f;
+    HandDepth d;
+    static char parts[700];
+    parts[0] = 0;
+    if (hand_depth(mh, d, nullptr)) hand_parts_text(d, parts, sizeof parts);
+    told++, last = rt_frame;
+    float tc = 0.0f;
+    const bool on_trigger = body_trigger_on(mh, &tc);
+    rt_log("VR: frame %d: %s anchor (her index knuckle) %.1f %.1f %.1f turned %.0f tilted %.0f: her knuckles drawn off "
+           "the anchor's %.1f mm at most (index %.1f, little %.1f), their line %.1f degrees off the grip's, her hand's "
+           "along axis %.1f degrees off the barrel (+ into the grip); her index knuckle at %.1f %.1f %.1f, her grip point "
+           "at %.1f %.1f %.1f, %s (curl %.2f); %s", rt_frame, weapon_name(game.weapon), a->knuckle.x, a->knuckle.y,
+           a->knuckle.z, a->turn, a->tilt, worst, length(dk[0] - pk[0]) * wf.scale * 1000.0f,
+           length(dk[3] - pk[3]) * wf.scale * 1000.0f, line_deg, along_deg, dk[0].x, dk[0].y, dk[0].z, C.x, C.y, C.z,
+           on_trigger ? "her index on the trigger" : "her index NOT on the trigger", tc, parts);
+    // (session 57b, SH3_FIT_REF=ref193: her hand's skin by part against the game's own gripping hand on this weapon,
+    // the middles of each part's vertices, model units: where hers would move to lie on the game's)
+    const std::vector<Vec3>* rv = ref_of(wf.profile);
+    const std::vector<int>* rp = ref_parts_of(wf.profile);
+    if (rv && rp && rp->size() == rv->size()) {
+        Vec3 hs[4] = {}, gs[4] = {};
+        int hn[4] = {}, gn[4] = {};
+        for (const Vec3& v : hm.v) {
+            const int part = hand_part(hm, mh, v, nullptr);
+            if (part < 0 || part > kPartThumb) continue;
+            hs[part] = hs[part] + to_model(v), hn[part]++;
+        }
+        for (size_t i = 0; i < rv->size(); i++) {
+            const int part = (*rp)[i];
+            if (part < 0 || part > kPartThumb) continue;
+            gs[part] = gs[part] + (*rv)[i], gn[part]++;
+        }
+        static const char* pn[4] = {"palm", "knuckles", "fingers", "thumb"};
+        static char line[900];
+        int at = 0;
+        line[0] = 0;
+        for (int k = 0; k < 4 && at < (int)sizeof line - 160; k++) {
+            if (!hn[k] || !gn[k]) continue;
+            const Vec3 h = hs[k] * (1.0f / (float)hn[k]), g = gs[k] * (1.0f / (float)gn[k]), e = g - h;
+            at += std::snprintf(line + at, sizeof line - (size_t)at,
+                                "%s%s hers %.1f %.1f %.1f, the game's %.1f %.1f %.1f (move %.1f %.1f %.1f, %.1f mm)",
+                                at ? "; " : "", pn[k], h.x, h.y, h.z, g.x, g.y, g.z, e.x, e.y, e.z,
+                                length(e) * wf.scale * 1000.0f);
+        }
+        rt_log("VR: frame %d: %s: her hand's skin against the game's own hand (SH3_FIT_REF): %s", rt_frame,
+               weapon_name(game.weapon), line);
+    }
+#endif
+}
+
 // Testing (session 39, owner 193, the PC rig: "FORCE all hands to be in the proper position by default"; owners 184-185:
 // the game's own models of her holding each weapon the reference): SH3_REF_DUMP=folder, with the game's own rigid
 // gripping hands drawn (SH3_GRIP_HAND=1, right-handed), writes the game's main hand on each weapon as drawn, held at rest,
@@ -3727,6 +5078,7 @@ void ref_dump() {
 struct RefHand {
     bool tried = false;
     std::vector<Vec3> v;
+    std::vector<int> part;  // (session 57b: each vertex's hand part, as dumped)
 };
 RefHand ref_hand[kProfiles];
 const std::vector<Vec3>* ref_of(int p) {
@@ -3740,7 +5092,10 @@ const std::vector<Vec3>* ref_of(int p) {
         if (FILE* f = std::fopen(path, "r")) {
             float x, y, z;
             int part;
-            while (std::fscanf(f, "%f %f %f %d", &x, &y, &z, &part) == 4) r.v.push_back(Vec3{x, y, z});
+            while (std::fscanf(f, "%f %f %f %d", &x, &y, &z, &part) == 4) {
+                r.v.push_back(Vec3{x, y, z});
+                r.part.push_back(part);
+            }
             std::fclose(f);
         }
         rt_log("VR: SH3_FIT_REF: %s: %d vertices of the game's own hand read from %s", kWeapons[p].name,
@@ -3748,8 +5103,16 @@ const std::vector<Vec3>* ref_of(int p) {
     }
     return r.v.empty() ? nullptr : &r.v;
 }
+const std::vector<int>* ref_parts_of(int p) { return ref_of(p) ? &ref_hand[p].part : nullptr; }
 
 }  // namespace
+
+// (session 50, the rig's pictures: vr949's shotgun pump hand, its little finger meeting nothing at one picture where
+// the turns logged before it all kept it round the pump) the other hand's turn on its grip as drawn (degrees) and the
+// fingers that close round the grip at the fitted hold (bit f for finger f; -1 not tried yet)
+void combat_second_turn_now(float& rod, float& palm, int& held) {
+    rod = second_turn.rod, palm = second_turn.palm, held = second_turn.held;
+}
 
 // (session 39, the rig: SH3_FIT_REF) her hand's points (model units, the weapon's held bone) against the game's own hand
 // on the weapon in her hand: the mean of each one's nearest of the other's (mm), the farthest fifth of each side left out
@@ -4123,6 +5486,7 @@ void combat_frame() {
     place_weapon();
     hand_skin_step();  // 0.1.10: her palm as drawn, for the hand's own model (once)
     settle_heel();     // 0.1.10: her hand as drawn against the weapon, once per weapon (logged)
+    anchor_check();    // (session 57: her main hand as drawn against its anchor: the rig's log, the grip debug view)
     ref_dump();        // (session 39, the rig: SH3_REF_DUMP, the game's own hands as drawn)
     ref_read_played(); // (session 39, the rig: SH3_FIT_REF, her hand as drawn against the game's)
     update_swings();
@@ -4411,6 +5775,30 @@ int weapon_shape_key() {
     if (!wf.placed || wf.profile < 0) return -1;
     return wf.profile * 2 + (weapon_mesh_on() && shape_ready(wf.profile) ? 1 : 0);
 }
+// Session 56 (build 384's vr1278, the rig's SH3_SHAPE_WITHHOLD=40: as on a weapon's first draw ever, before its own
+// shape is built, her fingers and thumb closed round the capsules standing in for it, her hand as drawn 1 to 15 mm into
+// the weapon itself on every weapon; build 385's vr1282: held open there, 4 to 17 mm in it, her knuckles' skin and her
+// thumb): until the weapon's own shape is built (its draws taken 1 frame in, built in 0.1 to 0.3 s on the PC) the weapon
+// is held back, its draws taken for its shape but not drawn (d3d8.c, sh3vr_weapon_held_back), nor its shadow, her hand
+// as the player holds it (body_fingers); then it is drawn and her hand closes round it. Once per weapon: its shape is
+// kept for every later game (sh3vr_shape.cpp). Held back 1.5 s in the hand at the most (its take waits while it fires or
+// is reloaded, and a shape out of bounds is never built): past that it is drawn, her hand closed round the capsules
+// standing in for it, as before, until its shape is built (logged once a weapon). The rig's SH3_STANDIN_HIDE=0: drawn,
+// closed round the capsules as before.
+bool weapon_shape_standin() {
+    static const bool hide = !(std::getenv("SH3_STANDIN_HIDE") && std::atoi(std::getenv("SH3_STANDIN_HIDE")) == 0);
+    constexpr double kHeldBackMost = 1.5;
+    if (!hide || !wf.placed || wf.profile < 0 || !weapon_mesh_on() || shape_ready(wf.profile)) return false;
+    if (placed_weapon != game.weapon || now - placed_at < kHeldBackMost) return true;
+    static uint32_t told = 0;
+    if (wf.profile < 32 && !(told & (1u << wf.profile))) {
+        told |= 1u << wf.profile;
+        rt_log("VR: frame %d: %s's own shape not built %.1f s into its first draw (%d frames in the hand): drawn, her "
+               "hand round the shapes standing in for it until it is", rt_frame, weapon_name(game.weapon), kHeldBackMost,
+               placed_frames);
+    }
+    return false;
+}
 // The other hand's share of the second grip (0 at its controller .. 1 on the grip; 0 for the main hand): letting go it
 // eases back to the controller over about 0.15 s (session 17: the body's surface hold leaves it alone until then).
 float weapon_two_share(int hand) { return hand == off_hand() ? two_w : 0.0f; }
@@ -4430,8 +5818,14 @@ bool weapon_is_gun() {
     const WeaponInfo* w = info_of(game.weapon);
     return w && w->kind == kGun;
 }
+bool weapon_thumb_wraps() {
+    const WeaponInfo* w = info_of(game.weapon);
+    return w && (w->kind == kGun || w->kind == kStun);
+}
 // 0.1.11: the other hand's ease onto the second grip (two_w: 0 off it .. 1 on it), for her fingers' wraps (body_fingers)
-float combat_two_hand_ease() { return two_w; }
+float combat_two_hand_ease() { return two_at_once && two_w > 0.001f ? 1.0f : two_w; }  // (session 57: two_at_once)
+bool combat_two_at_once() { return two_at_once; }
+bool combat_second_turning() { return second_turn.moving; }  // (0.1.12, session 49: second_turned)
 
 bool hand_action_at(Vec3& world) {
     if (hand_action.frames <= 0 || hand_action.hand < 0 || hand_action.found || !opt.take_by_hand) return false;
@@ -4678,7 +6072,7 @@ void capture_native(int slots, const int* pal_bone, const float vsc[96][4]) {
     for (int h = 0; h < 2; h++) {
         const int group = native_group_of(p, h);
         NativeGrip& n = native[p][h];
-        if (group < 0 || n.have) continue;
+        if (group < 0 || (n.have && !n.seeded)) continue;  // (session 56: one known before it is read, read too)
         Vec3 axes[3], origin;
         int frame = -1;
         if (!ik_game_hand(h, axes, origin, frame) || rt_frame - frame > 1) {
@@ -4731,16 +6125,30 @@ void capture_native(int slots, const int* pal_bone, const float vsc[96][4]) {
             n.still = 0;
             continue;
         }
+        // (session 56: against the grip known before it was read: how far apart)
+        const int was = n.have ? n.seeded : 0;
+        float off_o = 0.0f, off_palm = 0.0f, least_dot = 1.0f;
+        if (was) {
+            off_o = length(o - n.o), off_palm = length(palm - n.palm);
+            for (int i = 0; i < 3; i++) least_dot = std::min(least_dot, dot(ax[i], n.ax[i]));
+        }
+        const bool moved = was && (off_o > 0.05f || off_palm > 0.05f || least_dot < 0.99999f);
         n.o = o;
         for (int i = 0; i < 3; i++) n.ax[i] = ax[i];
         n.palm = palm;
-        n.have = true;
+        n.have = true, n.seeded = 0;
+        char also[200] = "";
+        if (was)
+            std::snprintf(also, sizeof also, "; known before it was read (%s): %s (%.2f units, the fist %.2f, the axes "
+                          "%.5f)", was == 1 ? (hd->bone == 0 ? "her hand bone" : "kKnownGrips") : "kept from an earlier game",
+                          moved ? "this reading taken, the weapon moved" : "the same", off_o, off_palm, least_dot);
         rt_log("VR native grip: %s, %s hand (her group %d, game frame %d against weapon frame %d): her hand bone at "
                "%.1f %.1f %.1f in the weapon's bone %d, axes %.4f %.4f %.4f | %.4f %.4f %.4f | %.4f %.4f %.4f; the "
-               "fist's centre at %.1f %.1f %.1f (the measured hold's %.1f %.1f %.1f, %.1f cm off)",
+               "fist's centre at %.1f %.1f %.1f (the measured hold's %.1f %.1f %.1f, %.1f cm off)%s",
                weapon_name(game.weapon), kSide[h], group, frame, rt_frame, o.x, o.y, o.z, hd->bone, ax[0].x, ax[0].y,
                ax[0].z, ax[1].x, ax[1].y, ax[1].z, ax[2].x, ax[2].y, ax[2].z, n.palm.x, n.palm.y, n.palm.z, near.x,
-               near.y, near.z, length(n.palm - near) / kUnitsPerMetre * 100.0f);
+               near.y, near.z, length(n.palm - near) / kUnitsPerMetre * 100.0f, also);
+        if (was != 2 || moved) save_grips();  // (one kept and read the same: the file holds it)
     }
 }
 
@@ -5085,14 +6493,15 @@ int combat_weapon_draw(uint32_t nv, uint32_t np, uint32_t stride, int pal_count,
 // by the inverse of the held slot as drawn, each face wound to its vertices' normals' side (outward). Taken once the
 // weapon has been in the hand for 36 frames running, whole and at rest: no reload under way (no part out of it or in a
 // hand, the slide or pump forward), no shot within 0.3 s of its flash; its own moving part at rest, its trigger not
-// pulled.
+// pulled. (Session 56: first taken 1 frame in, a field to use at once, and taken again at 36 to check it: sh3vr_shape.cpp)
 void combat_weapon_mesh(const uint8_t* v48, int nv, const uint16_t* tris, int nt, const float* c, uint32_t key) {
     const WeaponInfo* w = info_of(game.weapon);
     if (!w || !wf.placed || !in_hand || mesh_slot < 0 || mesh_slot >= kBones || mesh_sig < 0 || !v48 || !tris || !c ||
         nv <= 0 || nt <= 0 || wf.profile < 0)
         return;
     const int p = wf.profile;
-    if (!shape_wanted(p) || placed_frames < 36 || placed_weapon != game.weapon || now < flash_until + 0.3f ||
+    const int wait = shape_wanted(p);
+    if (!wait || placed_frames < wait || placed_weapon != game.weapon || now < flash_until + 0.3f ||
         reload_blocks_fire() || reload_owns_hand(kLeft) || reload_owns_hand(kRight) || reload_pump_back() > 0.0f)
         return;
     // (session 31: every pass of it at rest in the frame taken, as the shape takes one frame's draws: its moving part

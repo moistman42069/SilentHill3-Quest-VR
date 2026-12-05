@@ -124,6 +124,14 @@ struct CrosshairLayer {
     bool enemy = false;
 };
 
+// 0.1.12 (owner 207's brief, section 9: a debug view of the grip): the PC rig's dots and lines, tracking space (metres),
+// laid over the sim's eye pictures for the next finish_frame (SH3_GRIP_DEBUG=1). The headset shows none.
+struct DebugMark {
+    Vec3 a, b;           // a dot at `a`, or a line from `a` to `b`
+    bool line = false;
+    std::uint8_t rgb[3] = {255, 255, 255};
+};
+
 // LIST 49: the health and stamina bars on her left wrist, where her watch is (wrist.h's picture). `alpha` fades them in
 // while the watch is looked at; `pulse` (0..1) is the game's Life Display rhythm under half her health, 1 above it.
 struct WristLayer {
@@ -218,6 +226,9 @@ public:
 
     // 0.1.3 the gun's crosshair, for the next finish_frame (not shown: none).
     virtual void show_crosshair(const CrosshairLayer& crosshair) { (void)crosshair; }
+
+    // 0.1.12 the rig's grip debug view (DebugMark), for the next finish_frame; none on the headset.
+    virtual void show_debug(const DebugMark* marks, int n) { (void)marks; (void)n; }
 
     // LIST 49 the health bar on her wrist, for the next finish_frame (not shown: none).
     virtual void show_wrist(const WristLayer& wrist) { (void)wrist; }
