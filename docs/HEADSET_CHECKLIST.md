@@ -111,6 +111,10 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
 - [ ] 0.1.8 Hold weapons anywhere (Hands and weapons, off to start): on, grip a gun's barrel or slide or a pipe's
       shaft with the other hand: it takes hold there, wrapped round that part; off, it takes each weapon's two-hand
       grip. A Two-hand grip spot moved 2 cm or more off the natural grip wraps the part there too.
+- [ ] 0.1.14 The free thumb: with your thumb on the stick or a button her thumb folds in along her palm (never out to
+      the side, hooked); thumb lifted with the grip closed, a thumbs up; a fist tucks it over her fingers. The other
+      hand grips a weapon at once and lets go at once (no float onto or off the grip). Her elbow never snaps round,
+      rolling the hand past half a turn included.
 - [ ] 0.1.13 Hold weapons anywhere on to start (also once after updating from 0.1.12 or earlier): your other hand within
       12 cm of a weapon's two-hand grip takes that grip, as with it off; farther along the barrel or the shaft it takes
       hold there, never on a part by her main hand; with it off, only the two-hand grip, as before.

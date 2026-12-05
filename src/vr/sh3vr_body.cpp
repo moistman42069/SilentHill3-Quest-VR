@@ -4474,6 +4474,7 @@ void body_fingers() {
         // (session 56: until the weapon's own shape is built, as on its first draw ever, the weapon is held back, not
         // drawn (weapon_shape_standin), and her hand on it is as the player holds it; once built, closed round it)
         const bool open_hand = (role == 1 || role == 2) && weapon_shape_standin();
+        bool thumb_met = false;  // (0.1.14: the free thumb stopped by the world or the weapon in the other hand)
         for (int f = 0; f < 5; f++) {
             float target = s.want[f], free_from = 0;
             float contact = -1.0f;  // (session 56: the curl it meets the weapon at, finger_contact; -1: none)
@@ -4597,6 +4598,7 @@ void body_fingers() {
                     cap = std::min(cap, c);
                     touched = true;
                 }
+                if (f == kThumb) thumb_met = cap < want - 0.02f || (world && palm_side && want > 0.5f);
                 if (world) {
                     // Jak's fingers on the world (world_finger), from where it is drawn when it was not the world's.
                     if (!solved_was[h]) finger_off[h][f] = s.curl[f] - want;
@@ -4647,8 +4649,27 @@ void body_fingers() {
         // player's own thumb never moves it: the grasp is the thumb's.
         if (her_hands[h].valid) {
             ThumbPose want;
+            float reload_c[5];
             if (grasp_have) {
                 want = grasp_target;
+            } else if (role == 0 && !part && !holding && !thumb_met && !reload_fingers(h, reload_c)) {
+                // 0.1.14 (the owner's 0.1.13 video: "I should be able to do like a thumbs up normally ... my finger
+                // shouldn't be like sticking out broken like that every time I move or do the joystick"; Ratchet's thumb,
+                // quest_vr.cpp thumb_lay, by the same two things): the free thumb flexes as a thumb does, toward her palm
+                // and over her fingers, never bent sideways. thumb_pose_of_curl turned all three joints about the thumb's
+                // bend axis, the one that is a finger's flexion but a thumb's sideways sweep, so a thumb on the stick (its
+                // curl 0.65) stood out hooked to the side. Now: lifted, the thumb as made (a thumbs up with the fist
+                // closed); down on the controller, closed by the fingers' own closing from 45% of the grasp's wrap
+                // (kGraspPose's, godot-xr-tools' Grip, the thumb every weapon's grip already takes) with the hand open to
+                // all of it in a fist. Stopped by the world, on a reload's part or on a weapon, as before.
+                const float on = std::clamp(s.curl[kThumb] / 0.65f, 0.0f, 1.0f);
+                const float closed = std::clamp((s.curl[kMiddle] - 0.12f) / 0.88f, 0.0f, 1.0f);
+                const float k = on * (0.45f + 0.55f * closed);
+                const ThumbPose& g = kGraspPose[kGraspWrap];
+                want.abd = g.abd * k, want.flex = g.flex * k, want.twist = g.twist * k;
+                want.mcp_flex = g.mcp_flex * k, want.mcp_abd = g.mcp_abd * k;
+                want.ip_flex = g.ip_flex * k, want.ip_abd = 0.0f;
+                want = thumb_pose_clamp(want);
             } else {
                 float c3[3];
                 for (int j = 0; j < 3; j++) c3[j] = s.curl[kThumb] + finger_joint_off[h][kThumb][j];

@@ -1669,7 +1669,18 @@ VkOut vrarmik_elbow(Vec3 t, Quat qh, Quat qa, float u, float l, bool left, float
         Vec3 hu = rotate(qh, kUp);
         const float fa = angle_between(rotate(ql, kRgt), rotate(qh, kRgt), rotate(ql, kUp), rotate(ql, kFwd));
         hu = rotate(angle_axis(-fa, rotate(ql, kFwd)), hu);
-        const float eta = angle_between(rotate(ql, kUp), hu, rotate(ql, kFwd), rotate(ql, arm_dir));
+        float eta = angle_between(rotate(ql, kUp), hu, rotate(ql, kFwd), rotate(ql, arm_dir));
+        // 0.1.14 (the owner's 0.1.13 video: "the elbow can still kind of twitch and snap into the weird position"): the
+        // hand's roll on the forearm read as Unity reads it lies within +-180 degrees, so a roll passing half a turn
+        // took VRArmIK's turn for it from 75 degrees one way to 35 the other at once (the pow curve is not the same
+        // at both ends), and the elbow swung 110 degrees round. Followed from frame to frame instead, held at the half
+        // turn: the same turn everywhere within it, none leaping across it.
+        {
+            static float eta_u[2] = {0.0f, 0.0f};
+            float& eu = eta_u[left ? 0 : 1];
+            eu = reset ? eta : std::clamp(eu + signed_euler(eta - eu), -180.0f, 180.0f);
+            eta = eu;
+        }
         float de = (eta + (left ? -45.0f : 45.0f)) / 180.0f;
         de = sign(de) * std::pow(std::fabs(de), 1.5f) * 180.0f * -0.3f;
         ir = reset ? de : lerp_angle(ir, de, dt / 0.08f);
@@ -2460,7 +2471,11 @@ void arm_to(Bone* B, int h, const Pose& pose, const float curl[5], bool ghost) {
             // across that line counts (solve_two), so that part is what is kept.
             // (0.1.12: VRArmIK's elbow not eased: its own two turns for the hand are, over 80 ms; its place is drawn
             // as it is, only the 15 degrees a frame most below kept, for a pole gone round its circle at once)
-            const float t = vk_used ? 1.0f : ease(picked ? 40.0f : 25.0f);
+            // 0.1.14 (the owner's 0.1.13 video, the elbow twitching and snapping; the headset's arm check: turns of 13
+            // degrees in a frame): VRArmIK's place eased too (30 a second, about 33 ms), so a place that changes from
+            // one frame to the next (the wrist's limit weighing two places alike) no longer twitches the elbow; and
+            // swung round at most 8 degrees a frame as at 72 a second (576 a second, an arm's own quick swing), not 15.
+            const float t = vk_used ? ease(30.0f) : ease(picked ? 40.0f : 25.0f);
             const Vec3 ax = normalized(local_dir(chest, want.o - S));
             Vec3 p = st.hint_local[h] - ax * dot(st.hint_local[h], ax), n = local - ax * dot(local, ax);
             const float lp = length(p), ln = length(n);
@@ -2470,7 +2485,8 @@ void arm_to(Bone* B, int h, const Pose& pose, const float curl[5], bool ghost) {
                 // (vr722's arm checks: her upper arm turned 98 degrees in a frame, the pick gone round its circle as
                 // a hit turned her chest under a still hand) at most 15 degrees a frame as at 72 a second (1080 a
                 // second, past any arm's own swing): a jump round the circle swings the elbow round in a few frames
-                const float fr = std::clamp(frame_dt() * 72.0f, 0.5f, 3.0f), most = 15.0f * kPi / 180.0f * fr;
+                const float fr = std::clamp(frame_dt() * 72.0f, 0.5f, 3.0f),
+                            most = (vk_used ? 8.0f : 15.0f) * kPi / 180.0f * fr;
                 float go = ang * t;
                 // Session 50 (build 349, vr953 frames 7695-7704: the controller tipped up 60 degrees at once with her hand
                 // close before the face; the wrist's limit took a place half a turn round her elbow's circle, and her

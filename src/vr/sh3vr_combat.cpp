@@ -5491,7 +5491,11 @@ void combat_frame() {
     update_two_hand();
     {   // the other hand onto and off the second grip, eased (two_w); none without a weapon in the hand to see
         const float want = hands[off_hand()].on_foregrip ? 1.0f : 0.0f;
-        two_w += (want - two_w) * ease_of(want > two_w ? 22.0f : 14.0f);
+        // 0.1.14 (the owner's 0.1.13 video: "the grips are a bit floaty, they don't really grab onto the gun
+        // directly"; its log: a take eased over 25 frames, 0.2 s, a let-go over 0.3 s, the hand sliding on and off
+        // the grip): taken in about 50 ms and let go in about 75 (rates 60 and 40, were 22 and 14), as a hand closes
+        // on a grip; a take that would lay her hand in the weapon still goes on at once (took_at_once).
+        two_w += (want - two_w) * ease_of(want > two_w ? 60.0f : 40.0f);
         if (std::fabs(want - two_w) < 0.01f) two_w = want;
         if (!in_hand || view_mode != ViewMode::kFirstPerson || !hands[off_hand()].valid) two_w = 0;
     }

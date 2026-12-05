@@ -1,3 +1,14 @@
+0.1.14:
+
+- Her free thumb bends as a thumb does: with your thumb on the stick or a button it folds in along her palm, and
+  closing your hand tucks it over her fingers. 0.1.13 and before bent its joints sideways, so it stood out hooked
+  whenever your thumb touched the controller. Lift your thumb for a thumbs up, as before. On a weapon, a reload's
+  part or the world it rests as before.
+- Your other hand takes hold of a weapon's grip at once (about a twentieth of a second, was a fifth) and lets go as
+  quickly (was a third of a second), so it no longer floats onto and off the grip.
+- Her elbow no longer snaps round: it follows your arm smoothly, never faster than an arm swings (it could go round
+  over 1000 degrees a second), and rolling your hand past half a turn no longer flips it 110 degrees at once.
+
 0.1.13:
 
 - Hold weapons anywhere is on to start (and turned on once as you update): your other hand takes hold of a weapon
