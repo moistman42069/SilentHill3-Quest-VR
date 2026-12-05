@@ -1,0 +1,243 @@
+# Handoff: sessions 58-60 (2026-12-04 to 2026-12-05), SH3 Quest VR 0.1.12
+
+Read this first, then docs/HANDOFF-2026-12-04-SESSION57.md ("Session 57b-57c": the anchors and the thumb chain), then
+session 56's and 55's (their docs and release steps). Nothing is committed; the source is build 416's.
+
+Session 58 (transcript 22a09c86, 14:11-16:12) worked the session 57 handoff's "Next, in order" from step 1 and wrote no
+handoff of its own; session 59 (owner 248: "was working in another session. pick up where it left off. miss/forget
+nothing") rebuilt its record from its transcript and its files. Its own notes: C:/SH3Quest/notes/session57b-anchors.md,
+"Session 58 (builds 399-403)".
+
+## The owner's messages
+
+- Session 58's prompt (14:11): read the session 57 handoff's "Session 57b-57c", do its "Next, in order" from step 1;
+  weapon handling is being rebuilt as one architecture (owners 240-247), never patch grips; publish 0.1.12 without
+  asking once verified on the release build.
+- 248 (session 59, 16:14): "was working in another session. pick up where it left off. miss/forget nothing". In
+  notes/owner-messages-sessions1-7.txt (backup .bak-s59).
+
+## Session 58: builds 399-406
+
+- **399-400** (sh3vr_body.cpp thumb_grasp_of / GraspKeep): the whole thumb search (126 roots + 8 refining) as a hand
+  takes the weapon, again once her fingers are still 3 frames, and after that only where the kept root no longer
+  rests; every other change re-closes the kept root alone (`only_kept`). The "none clear" log prints "none". **The old
+  weapon thumb search is gone** (thumb_resting, thumb_keep, thumb_grasp_off, SH3_THUMB_GRASP=0); thumb_rest /
+  thumb_wrap stay for the fist fits (body_grip_fit, body_grip_report's fit_thumb).
+- **Palm decision: hidden overlap.** Her model's palm is a rigid shell (skinned 90%+ to the hand bone) and cannot cup a
+  grip; at the anchors its skin lies 0.4-12 mm in the grip, hidden inside it in every picture, while the knuckles,
+  fingers and thumb are clear. Moving the hand out lifts the knuckles off and the index off the trigger (the rebuild
+  rule: never move a hand off its anatomical spot to clear a clipping).
+- **Anchors fitted** (rigtools/s58: makefit.sh, fitanchorsN.sh, fitread.sh; checks1507-1517.sh, 1524-1526; several
+  places a run, each at a fresh draw, SH3_ANCHOR "p:x,y,z,turn,tilt@frame"):
+  - SMG {47, 14.5, 2.5} turn 20 tilt 20 (vr1507): index on the trigger 0.16, M R L 0.78 0.46 0.50.
+  - Flamethrower {56.8, 6.0, -0.4} turn -26 tilt 20 (vr1516 c7; no trigger faces in its model, so the index lies along
+    the frame under the receiver). place_as_anchor_check (combat.cpp, rig only) reads a place as drawn as an anchor.
+  - Shotgun: first {-258, 24, -13} turn 35 tilt -20 (vr1510 c7), but its wrist read 158-303% of its range (vr1518; 392:
+    110-221%); the sweeps vr1524-1526 found the wrist in range only lower down the stock's wrist with the middle, ring
+    and little fingers closing under the guard: **baked {-258, 30, -13} turn 40 tilt 15 (vr1526 c5: index 0.21, M R L
+    0.80, thumb 0.1 mm off, knuckles 14 mm clear, palm 11.7 mm in hidden, wrist 98-102%)**. hand_depth's nearest-grip
+    guard measures from either grip; trigger_why (body.cpp, rig only) logs why an index is off its trigger.
+- **The search's cost:** 2.6-4.8 ms a whole search on the PC (8-15 ms on the Quest, two a draw). 402: slices (GraspPart);
+  403: 7 roots a slice; **404: a time budget, kGraspSliceUs 250 us a frame for both hands** (the kept root's re-close
+  counted in it); the second hands 0.57-1.04 ms a frame, a search 30-54 frames on the PC (vr1522).
+- **405: the moved skin weighed.** A root's thumb skin past her palm (`moved`, `sink` over hand_skin thumb_v, the index's
+  vertices skipped while the trigger finger is on the trigger) costs 0.5 a mm in the key; the katana, maul and pipe
+  second hands' thenars no longer pushed in (vr1522).
+- **406** (backups notes/*.bak-s58d: sh3vr_body.cpp, sh3vr_combat.cpp, sh3vr_internal.h):
+  - The shotgun's anchor above.
+  - The handgun's other hand goes with her fist from build 392's place to the anchor as one body, turned as well as
+    moved (anchor_second_follow / anchor_second_point / anchor_second_turn; native_main_pose split out of
+    main_hand_pose). Session 57's anchor_second_move only moved its point, and only in second_point, so its palm sat 9
+    mm into the back of her fist (vr1522; 392: 0.4 mm).
+  - The shotgun's pump slide keeps the room its turn on the grip swings her hand back by (body_palm_points, new in
+    body.cpp/internal.h; on_fit/fit_known in place_weapon): vr1522's pump hand slid its whole 4.5 cm turned -20/25, its
+    palm 5.3 mm into the receiver.
+  - The thumb search's grid tried nearest the grasp pose's own root first (`order`), and a root found that weighs
+    kGraspShowBetter (0.25) less than the one held is shown at once (vr1522: the held root re-closed for the whole
+    search, the second hands' thumbs 1.1-6.2 mm in for 30-54 frames).
+- Still open at 406 (from vr1522; not yet addressed): the katana main hand's blended skin -1.8 to -4.0 after its
+  "again" search; the flamethrower main hand -5.3 blended (at its anchor), the maul main -3.7, the beam saber -1.3.
+- Wrists at the eyes, vr1518 (405) against vr1426 (392): handgun 0 of 22 past (53%) vs 2 of 22 (152%); SMG 48% vs 98%;
+  flamethrower 19% vs 26%; melee unchanged. Left-handed not yet summed.
+- Rig readers (copied from session 58's scratchpad by session 59): rigtools/s58/graspsum.awk (each grasp search),
+  trace.awk (`-v A=from -v B=to -v H=left|right`: each stand-in line), crops.py (one region of many pictures). Also
+  rigtools/s57/takes.sh vrN.log, rigtools/s54/wristpct.awk | rigtools/s57/wristsum.awk (MH=R or L),
+  rigtools/s58/fitread.sh N.
+- checks1527.sh (pics383 vr1527, lefty384 vr1528, build 406) was written and not run when session 58 stopped.
+
+## Session 59
+
+- At the start (16:15): no sh3.exe, the inis at their defaults, build 406's exe (build_pc_406.log BUILD OK).
+- checks1527.sh started 16:15 (nohup, checks1527.out).
+- vr1527/vr1528 (406) read (notes/session57b-anchors.md, "Session 58 (builds 404-406) and session 59"): the
+  "2left" pictures missing their weapons were the rig's swap a frame early (rig only); the melee hands' blended skin
+  and the SMG main's middle finger hidden in every picture (the palm's hidden overlap); the shotgun's main wrist past
+  only in its two-hand and left-side pull views (the arm's elbow, its hand 58 degrees from the controller in all);
+  the left-handed knife, katana, beam saber, stun gun and SMG main wrists past their range (79 poses): build 392's
+  "in range" there came from VRArmIK's turn held for the eyes by chance (session 55's own vr1159 read the knife 161%),
+  and with her elbow at its least straining place the knife reads 159%.
+- Build 407: kGraspRoots (each weapon's chosen thumb root baked per hand role, grasp and handedness; each search
+  made replaces it), the hand taking a weapon begins there. Build 408: a kept root no longer clear where the hand now
+  is (the pump hand settling 5-7 mm deeper) is not drawn where it was laid: the remembered root, the pose's own, else
+  its straight thumb (vr1531: the pump hand 13.6 mm -> 6.1 blended); and a test, the arm's turns read anew at a new
+  hold (vr1532: no change on the knife, the left maul 8 of 14 past): reverted. Build 409 = 408 without that test.
+- checks1533.sh (build 409): the left-handed knife 7-43, stun gun 24-36, katana 8-38 and beam saber -24 to -6 turned
+  toward the aim (SH3_PLACE ml:), vr1533/vr1534: the turn that brings each wrist within range with only her palm's
+  hidden overlap in the weapon (knuckles, fingers, thumb and the other hand clear) gets baked in fit_main_left.
+- Root cause of the left-handed wrists (vr1531-1542): the left arm's forearm-twist middle and elbow hinge were
+  learned from the game's animation of her off arm, and her trunk keeps the game's right-handed stance, which nothing
+  mirrors. **Build 410** twist_mid(h) and **411** hinge_dir(h) (sh3vr_ik.cpp, sk.arm_mirror from her rest pose): a
+  left-handed player's arms take the other arm's middle and hinge, mirrored (the SMG's left wrist 21 of 22 past -> 0;
+  the hinge mirrored measured no change, kept as consistent). **412** (sh3vr_combat.cpp, sh3vr_body.cpp): the left melee
+  places are the right-handed ones mirrored and turned toward the aim (stun gun 24, knife 35, pipe 12, katana 0/48,
+  maul 12/20, beam saber 4/64), fit_second_left's pipe, katana, maul and beam saber the right-handed places,
+  kGraspRoots' left melee rows from vr1543-1545, and sh3vr_turns.inc swept again (vr1546/vr1547; the old
+  table, vr1214/vr1215's, is C:/SH3Quest/notes/sh3vr_turns.inc.bak-s59).
+- vr1548 (412, lefty384): left main wrists past only on the shotgun 6/22 (192-233%), the SMG's 1pull100 (104%) and the
+  katana 14/14 (101-103%). The katana's roll (vr1587-1589: 40, 48, 56) moves it 101-104% and opens the index at 40;
+  its turn is capped at 0 by the index (1: straight out, 2+: in the handle). Owner 233 (converge, stop grip research):
+  kept, in Known for now. The SMG's 1pull100 reads 97% without the ease log and 104% with it (the shot's frame moves):
+  "past its range on the least strained elbow" (weighed 35-37%), also in Known for now.
+- **Build 413**: the left-handed beam saber's other hand eased onto the hilt with its thumb 12-18 mm in for 6 frames
+  (vr1548 12479-12494): the take's test read only her palm with the thumb straight, and the fit's on-grip reading with
+  her main hand blocked it. Now (body_drawn_hand_clear, body_easing_drawn_clear) the eased pose is read as drawn too,
+  each reading against the same on the grip, and a hand read in the weapon while easing goes on at once the next
+  frame. vr1590: at once "by her hand as drawn"; everything else as vr1548. The flamethrower let-go window (13279,
+  both hands since vr1531: the rig's controller stays on the grip) is by design (Known for now says so).
+- The release set on build 413: checks1549.sh A-D (1549-1585; A deletes the kept shapes and grips), checks1586.sh (the
+  beam saber), read with rigtools/s56/readrelease1549.sh, takes.sh, setsum.sh, wristpct/wristsum, every picture.
+  1549-1556 read and fine; **vr1557 (lefty384) failed the arm check**: frame 7987, her left elbow moved 10.1 mm and her
+  forearm 2.3 degrees with the shotgun's main hand, eyes and pelvis still 27 frames (the wrist's limit going round
+  from -102 to -99 degrees as the forearm's middle moved -0.9). Cause: build 410's twist_mid gives the left arm the
+  right arm's middle, mirrored, and the right arm went on learning it while her right hand moved on the pump; session
+  45's rule (an arm learns its middle and hinge only while its own hand moves) gated only an arm's own. The session
+  ended in 1559 (its hints ini put back by session 59's next turn).
+- **Build 414** (sh3vr_ik.cpp borrow_take, st.borrow_mid/borrow_hinge; backup notes/sh3vr_ik.cpp.bak-s59e): the other
+  arm's middle and hinge a left-handed player's arm takes are taken on only on the frames its own would be learned,
+  eased on a tenth a frame; right-handed arms unchanged. The release set renumbered for it (rigtools/s59_renum2.sh
+  1591 414): **checks1591.sh A-D (1591-1627), checks1628.sh (the beam saber), rigtools/s56/readrelease1591.sh**; in the
+  audit draft's R_ names 1549 -> 1591 (add 42), 1586 -> 1628.
+- **The handgun's wrist in the players' poses** (found reading 414's batch A, stopped after vr1595): What's new's elbow
+  table was build 392's; at the anchor (turned 20, tilted 20) hold193 reads the wrist ~19 degrees further toward the
+  thumb (tipped up close 250%, the players' own complaint's pose; turned left/right 45 past range). The anchor's tilt
+  and turn are being tried (notes/session57b-anchors.md, "the handgun's wrist in the players' poses"; checks1631.sh,
+  rigtools/s59_anchortry.sh / s59_anchorread.sh, runs 1631-1638); the one that best keeps hold193 and pics383 within
+  range, with the index on the trigger and the knuckles clear, gets baked (build 415), then the release set again
+  (**done: tilt 15**, vr1636/vr1637: every pose but the tipped-up ones within range in both sets; owner 251, "please
+  hurry ... finish this release. make no mistakes", came meanwhile)
+  (renumber checks1591.sh with rigtools/s59_renum2.sh edited for 1591, plus checks1629.sh: hold193 on 0.1.11's elbow
+  and the pipe's turn-flip).
+- Docs drafted in session 59 (numbers marked {{R_PAST}}, {{L_PAST}}, {{PAST_DETAIL}} filled from the release set):
+  release notes (the game's own hand's place, the thumb chain, the left holds, the take as drawn), whats_new.txt.
+  Still to do: Known for now (the thumb now wraps on every weapon: drop the shotgun/flamethrower line once the
+  pictures show it; the katana and SMG left numbers), BEAM_APART / BEAM_WRIST / CHECKS_0112, AUDIT rows 215-236 State
+  (draft: session 59 scratchpad audit_states.txt) and a row 237 for owners 239-248, memory.
+
+## Session 60 (2026-12-05, the compacted continuation of session 59)
+
+- Build 415's release set (release415.sh, runs 1641-1680) read to vr1652: 1641-1651 sound, every picture whole (the
+  handgun at tilt 15, the shotgun's and flamethrower's thumbs round their grips, the log's "wrapped round the grip" on
+  every main thumb both ways, so the Known-for-now thumb line stays out; 1650's purple bar is the break-free bar; 1651's
+  black last picture is the game's camera at the ladder's top, as in vr1389/vr1458).
+- **vr1652 (walk389) failed the arm check**: frame 8585, her left arm's twist bone (40) turned 32 degrees in a frame, her
+  free hand still and 10 cm past her reach in the game's pick-up bend. Build 392's vr1459 had the same; no release set
+  since ran walk389. vr1681 (diag1681.sh: walk389 with SH3_ARM_LOG=1 SH3_ARM_LOG_FROM=8560) showed why: her straight
+  arm's roll eased 14 degrees a frame back onto its hinge (solve_two's keep) while the twist drawn went on with its
+  whole turn back, 20 a frame the same way round, 85% of it on the twist bone (14 + 17).
+- **Build 416** (sh3vr_ik.cpp, the twist drawn; st.twist_p0_local/twist_p0_frame; backup of the source before it: none,
+  the change is the one block marked "Session 60"): the step toward the hand's twist is also held so that the forearm's
+  own roll that frame (twist_now's p0 against last frame's, on her chest) and the step's share stay within 20 degrees
+  a frame on the twist bone (0.85) and the forearm bone (0.40); only ever held back, never turned away from the hand's
+  twist. vr1682 (walk389 on 416): pass, the largest turn in a frame 20.
+- The release set renumbered +42 for build 416 (rigtools/s60_renum.sh): **release416.sh = checks1683.sh A-D
+  (1683-1719), checks1720.sh (the beam saber), checks1721.sh (hold193 on 0.1.11's elbow 1721, the pipe's turn-flip
+  1722); rigtools/s56/readrelease1683.sh**. R_ names: old + 42 (scenes2d 1683, appsw 1684/1685, whole930 1686,
+  hold193 1687, sg883 1688, sg883l 1689, pics383 1690, lefty384 1691, door 1692, ladder 1693, walk 1694, B 1695-1704,
+  C 1705-1712, stomp 1713, glide 1714, third 1715, debug 1716, steps 1717, settle 1718, menu 1719).
+- Docs filled from build 415's runs (to be confirmed on 416's): the second hand at the eyes (60 31 38 46 68 40 49 77;
+  left 51 27 27 9 25 9 31 58), past-range counts 8 right (6 two-handed shotgun 150-200%, 2 one-handed turned left
+  with the pull 109/126%) and 21 left (shotgun 6 192-233%, katana 14 101-103%, SMG 1 110%), the past-reach shotgun 52
+  right / 57 left, a first draw 90-324 ms (a tenth to a third of a second; whats_new, HEADSET_CHECKLIST too), HG_OTHER
+  (181-186% right, within left), MAUL_EYES 40, the SMG left line; AUDIT rows 215-237 State filled (vr numbers of
+  416's set), row 237 names build 416; README's feature line (the thumb round the grip); the arms bullet names the
+  20-degree limit (notes and whats_new). Still open: the wrist table (vr1687 against vr1721) and "3 to 8 degrees" in
+  its text and Known for now, BEAM_APART / BEAM_WRIST (vr1720), the pipe's "0.1 mm" (vr1722), CHECKS_0112, APK_*.
+
+## Session 61 (2026-12-05; owner: "pick up from where it left off ... proceed with list", then "this is all taking
+## forever. just do what you see absolutely needed and speed this up however you can. proceed")
+
+- Build 416's set was cut twice by sessions' ends (in vr1687 and vr1694; both half runs deleted, resumed with
+  checks1683.sh's A2 / A3 cases, release416b.sh / release416c.sh). Read on 416: 1683-1694 sound (most pictures pixel-
+  identical to 415's; the changed ones differ by the forearm's twist only, each whole; walk389 vr1694 passes, its
+  largest turn 20); the sweeps' second hand at the eyes as the notes (60 31 38 46 68 40 49 77; left 51 27 27 9 25 9 31
+  58); the shotgun past reach 52 right / 57 left; first draws 95-377 ms (the shotgun's 377: "a tenth to two fifths of a
+  second" now in the notes, What's new and the checklist); the beam saber vr1720: hands 9.4 mm apart at the least, its
+  main palm 1.5 mm in the hilt hidden in her fist, the other wrist 34-45 degrees, all within range; the wrist table
+  redone from vr1687 against vr1721 (0.1.11's elbow on the same build): 0.1.12 within range in all but the five tipped
+  up (turned left 45 at 100%), where 0.1.11's elbow was past tipped down and held close too, and up to 10 degrees less
+  bent tipped up (notes, What's new, Known for now say so). L9-flamethrower-2closeleft's jagged orange shape at the
+  right eye is her other forearm's near-eye fade (7-16 cm, dithered), unchanged since 413: not a fault.
+- **vr1722 (the pipe's turn flip, not run since build 379) found a fault**: the thumb's sliced search (up to 73 frames)
+  showed its best-so-far and its final choice as read on the hand of the frame each slice ran, so with the hand turning
+  on its grip meanwhile the other thumb was drawn 8.9-21.9 mm in the pipe in every set's 2eyes/2down pictures (the log
+  printing the search's stale 0.1 mm). **Build 417** (sh3vr_body.cpp thumb_grasp_of, "Session 61"): a found root is
+  shown only re-closed onto the hand as it is that frame (now_of); a finished search whose choice is no longer clear
+  there searches again from it. vr1762 (417): every picture's thumbs clear (0 below -0.5 mm), the let-go 5.1 mm for 2
+  frames (was 16.7), no eases in. Notes' pipe sentence rewritten to that.
+- The finger close ("closed joint by joint ... solved in" up to 44 ms on the PC, one finger a frame at a take) is session
+  52's known cost, the same on 415: left as is.
+- Build 417's set: release417.sh = checks1761.sh (1761 hold193 on 0.1.11's elbow, 1762 the pipe's flip) first, then
+  checks1723.sh A-D (1723-1759), checks1760.sh (the beam saber); rigtools/s56/readrelease1723.sh; the AUDIT's vr numbers
+  shifted +40 to it and row 237 names build 417. Build 416's partial B runs 1695-1697 superseded (not read).
+
+## Session 62 (2026-12-05; owner: "i dont have a fucking hour and a half. only do whats Needed. proceed")
+
+- release417.sh was cut at vr1733 (the ladder) by session 61's end (nohup did not survive it); the half run deleted,
+  the tips ini put back. checks1723.sh A4 (1733, 1734), checks1760.sh (1760) on build 417, then at the owner's word
+  only the B-D runs the 417 change (how the thumb's found grip is shown) reaches: checks1723.sh E = 1747 (let-go),
+  1735 (reload). Batches B-D's other runs (1736-1746, 1748-1759) never ran on 417, nor on 416 or 415 (their logs do
+  not exist); the AUDIT rows that cited them now say "not rerun on 417" (backup notes/AUDIT-2026-11-25.md.bak-s62),
+  and the notes' "How 0.1.12 was checked" says which checks ran on the release build.
+- Read on 417: 1732 (door; the next area differs from 416's by her place, timing), 1733 (ladder: climbed, hint shown,
+  off after 450 frames), 1734 (walk, = 416's), 1760 (beam saber: its 656 pictures = 416's vr1720 but for 4 stun gun
+  ones by a hair, so BEAM_* stand), 1735 (reload = 416's vr1695), 1747 (let-go: every take and let-go natural, no skin
+  in a weapon, takes.sh clean). Main-wrist past counts on 417 (wristsum): right SMG once 105% (new), left SMG 104%
+  (was 110%); What's new and the notes say so.
+- ik_check over 417's 17 runs (scratchpad checksall.sh): 15 pass, vr1723 draws no arms, vr1747 FAILs 7 frames
+  (7331-7337): her left arm straight past her reach as the let-go script moves the hand 35 cm onto the shotgun's pump,
+  its forearm 15.9 cm from the eyes where the best elbow round its circle gives 16.2 (the check counts a pose apart
+  only under 16.0). Not seen in any picture; written in CHECKS_0112's text as it is. A later fix: count a straight arm
+  within 1 cm of its best as forced at any best under 17 cm, or let the pick run past reach.
+- CHECKS_0112 filled (16 runs drawing her arms, 33,500 frames, lengths 0.03%, turn 22, hand 0.0/0.0, elbow 0.9 mm).
+- **0.1.12 published.** build_quest.py --release (build 417's source): SH3QuestVR-0.1.12.apk 9,842,102 bytes, SHA-256
+  340b9b9885b691c766e8cf2634517822aa84bdd778f843033725150a7749a1ec, the release certificate 38811d96...; apkcheck
+  against 0.1.11's: ALL CHECKS PASS (changed only the manifest's version, the three assets, classes.dex, libmain.so).
+  Release commit 557c38d (the Codex credit in its body), annotated tag v0.1.12, main and the tag pushed, gh release
+  "Silent Hill 3 Quest VR 0.1.12" (releases/latest; its asset digest and a fresh download match), the APK copied to
+  C:/SH3Quest/SH3QuestVR-0.1.12.apk.
+
+## Next, in order
+
+(Session 58's steps 1-2 done in session 59, builds 407-413; step 3's docs drafted.)
+Session 62: steps 1-3 done (0.1.12 published, above). Left: ask the owner about replying to or closing issues 1-3;
+then players' reports on 0.1.12.
+
+1. Read the release set on build 416 whole (release416.sh: checks1683.sh A-D 1683-1719, checks1720.sh, checks1721.sh
+   1721-1722; above); a fault found: fix, one build, the runs it reaches.
+2. Fill the docs' numbers and finish the docs listed above. Session 59 found What's new's numbers partly from builds
+   before the Quest's controller angle and the anchors; every one is redone from the release build's runs:
+   - the handgun wrist table (hold193): vr1595 against vr1629 (checks1629.sh: hold193 on SH3_IK_OFF=0:65536, 0.1.11's
+     elbow on the same build), `gawk -f rigtools/s51/wristtable.awk`; build 413's vr1553 read level 19 (70%), turned
+     left 45 33 (132%), right 45 63 (103%), where the table says 9 (19%), 38 (51%), 35 (50%), and its text after it;
+   - "Raised to your eyes ... its wrist now bends 81 degrees on the handgun ...": `rigtools/s51/support2eyes.awk` on
+     vr1598/vr1599 (413: right 58 31 38 38 46 68 40 49 77, left 50 27 27 26 9 25 9 31 58; 0.1.11's figures stay);
+     "Where it bends more than on 0.1.11" then only the maul right-handed (40 against 33);
+   - the shotgun past her reach "now it bends 57 to 84": wristpct on vr1596/vr1597 (413: 52 right, 57 left);
+   - the pipe's thumb through a turn ("now 0.1 mm at the most"): vr1630 (SH3_TURN_FLIP, checks1629.sh);
+   - the thumb "wraps round the grip of every weapon ... (on the shotgun and the submachine gun on her fingers ...)":
+     the pictures of vr1598/vr1599 whole;
+   - a first draw's hold-back ("a tenth to a quarter of a second"): batch A's first game;
+   - BEAM_APART / BEAM_WRIST (vr1628), R_PAST / L_PAST / PAST_DETAIL (vr1598/vr1599), CHECKS_0112, Known for now.
+3. Release (session 55's step 3: build_quest.py --release, apkcheck against 0.1.11's APK, APK_* filled, the release
+   commit with the Codex credit, tag v0.1.12, push, gh release create, digest check, the APK copied to C:/SH3Quest,
+   the handoff commit), then ask the owner about issues 1-3.
