@@ -234,10 +234,35 @@ nothing") rebuilt its record from its transcript and its files. Its own notes: C
   ALL CHECKS PASS. Release commit f8499ea, tag v0.1.13, gh release (asset digest and a fresh download match), the APK
   copied to C:/SH3Quest.
 
+## Session 63 (2026-12-05; owner 259 with a 0.1.13 headset video and logs: grips "a bit floaty", "Fix the fucking
+## thumb ... I should be able to do like a thumbs up normally", "the elbow can still kind of twitch and snap", "Make
+## this a quick fucking fix ... Regress nothing")
+
+- Build 422 (AUDIT row 239): sh3vr_body.cpp body_fingers, the free thumb (role 0, no part, not holding, not stopped by
+  the world or a weapon, no reload pose) laid by kGraspPose[kGraspWrap] times k = on x (0.45 + 0.55 x closed), on from
+  the thumb's curl, closed from the middle finger's, instead of thumb_pose_of_curl's sideways abd sweep (Ratchet's
+  thumb_lay idea); sh3vr_combat.cpp two_w eased at 60 a second on / 40 off (were 22 / 14: the headset log's 25-frame
+  take, the "floaty" grip); sh3vr_ik.cpp vrarmik_elbow's eta unwrapped across +-180 per side (a 110 degree jump in
+  the elbow's turn), arm_to's pole eased at 30 a second when VRArmIK is used and capped at 8 degrees a frame at 72
+  (was not eased, 15).
+- tools/sim/thumbs0114.txt (both free hands, three sides, thumb on/off, open/half/fist, thumbs up): vr1801 (421)
+  against vr1802 (422): the thumb along the palm when open, over the fingers in a fist, the thumbs-up unchanged.
+- checks1803.sh M on 422: vr1803 pics383, vr1804 lefty384, vr1805 let-go, vr1806 reload; ik_check passes (turn at
+  most 17 degrees a frame, elbow 0.7 mm); vr1805's 7 straight-arm frames at the eyes are the same as 0.1.13's vr1799.
+  Pictures within 1% of vr1768/vr1769 but for the muzzle flashes and the "2left" shots: on 422 the next weapon's swap
+  (SH3_EQUIP_EVERY, game frames) lands before the script's 2left shot (script frames), so the hand is empty; vr1769
+  had the swap one log line after the shot. Rig timing; a later fix is to move the 2left shots 40 frames earlier.
+- **0.1.14 published.** SH3QuestVR-0.1.14.apk 9,843,630 bytes, SHA-256
+  10736fcf570a46c2c452119f4387910ad9cfc083d15108393959fca9abc9f289, the same certificate; apkcheck against 0.1.13's
+  ALL CHECKS PASS. Release commit a64fa8a, tag v0.1.14, gh release (releases/latest; asset digest and a fresh download
+  match), the APK copied to C:/SH3Quest.
+
 ## Next, in order
 
 (Session 58's steps 1-2 done in session 59, builds 407-413; step 3's docs drafted.)
-Session 62: 0.1.12 and 0.1.13 published (above); issues 1-3 left open (owner). Next: players' reports on 0.1.13.
+Session 62: 0.1.12 and 0.1.13 published (above); issues 1-3 left open (owner).
+Session 63: 0.1.14 published (above). Next: players' reports on 0.1.14 (the free thumb, the second hand's take, the
+elbow on a headset).
 
 1. Read the release set on build 416 whole (release416.sh: checks1683.sh A-D 1683-1719, checks1720.sh, checks1721.sh
    1721-1722; above); a fault found: fix, one build, the runs it reaches.
