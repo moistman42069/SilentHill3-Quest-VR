@@ -42,7 +42,7 @@ enum WeaponKind { kGun = 0, kStun, kLight, kHeavy, kUnknown };
 // shoulder"; off, the 2026-11-24 layout); the belt pouch (supplies) and the chest pocket (flashlight) as before. LIST
 // 46: the ammo pouch at the front of the belt on the off hand's side gives that hand magazines, shells and batteries
 // (sh3vr_reload.cpp).
-enum HolsterId { kGunHolster = 0, kMeleeHolster, kPouch, kLightPocket, kAmmo, kHolsterCount };
+enum HolsterId { kGunHolster = 0, kMeleeHolster, kPouch, kLightPocket, kAmmo, kAmmoShoulder, kHolsterCount };
 
 struct WeaponInfo {
     const char* name;
@@ -1543,6 +1543,7 @@ Swing swings[2];
 // the game gives the hit (its tip's motion, 0x4B37AD) is each sweep's own, so a hit record with that way is its.
 struct Sweep {
     int hand = -1, slot = -1, what = 0;
+    int kind = 0, battle_id = -1;  // 0.1.18: the attack it was sent as (a heavy weapon's kind 3 told by its id too)
     float way[3]{};
     float speed = 0;
     double at = -10;
@@ -1596,6 +1597,11 @@ struct {
     int frames = 0;
     bool found = false;
     int hover = -1;  // 0.1.7: what the hand could use as it closed (hand_hover's), for the log when nothing was used
+    // 0.1.18 (issue 4: "Interaction with the world stops working often ... when i engage in combat of any kind"): a
+    // hand that could use something and closed while the game was busy (a shot's or a swing's recovery: her action
+    // step reads no button then) asks again until the game uses it, half a second at most
+    double retry_until = 0;
+    int tries = 0, press_in = 0;
 } hand_action;
 int hover_event[2] = {-1, -1};  // what each reaching hand can use now (hand_hover), -1 nothing
 bool hover_door[2]{};            // 0.1.10: ... a door (sh3.c sh3_event_is_door)
@@ -1618,11 +1624,20 @@ bool last_seg_valid = false;
 
 void load_learned() {
     learned_loaded = true;
+    // 0.1.18 (issue 4): the game's own melee attacks, as its queue gave them on the rig (sh3quest_learned.ini): the
+    // knife's slash (kind 2, attack 14), the steel pipe's (kind 3, 21), the katana's (2, 30), the maul's (3, 36) and the
+    // extra melee weapon 9's (2, 47), so contact hits work from the first swing when the game's own attack is not
+    // pressed (Heavy weapon swing animation off); what the game queues later replaces them (combat_melee_volume)
+    static const int kKnown[5][3] = {{4, 2, 14}, {5, 3, 21}, {6, 2, 30}, {7, 3, 36}, {9, 2, 47}};
+    for (const auto& k : kKnown)
+        if (learned[k[0]].id < 0) learned[k[0]] = {k[1], k[2]};
     FILE* f = std::fopen("sh3quest_learned.ini", "r");
     if (!f) return;
     int s, k, id;
     while (std::fscanf(f, " %d %d %d", &s, &k, &id) == 3)
-        if (s >= 0 && s < 20) learned[s] = {k, id};
+        // (0.1.18: attack 80, her stomp's, kept for a gun only: before 0.1.18 a stomp with a melee weapon drawn was
+        // learned as that weapon's own attack, sh3.c sub_004ACE10)
+        if (s >= 0 && s < 20 && !(id == 80 && s >= 4 && s <= 9)) learned[s] = {k, id};
     std::fclose(f);
 }
 void save_learned() {
@@ -1642,6 +1657,9 @@ bool holster_on(int h) {
     case kPouch: return opt.holsters && opt.holster_pouch;
     case kLightPocket: return opt.chest_light_touch;  // the flashlight: its own switch, on with holsters off too
     case kAmmo: return reload_pouch_on();  // "Manual reload", a gun in the hand that reloads by hand
+    // 0.1.18 (owner, after issue 4: "make it so you can grab from waist and shoulder for mags, left/right shoulder
+    // accordingly. this will be the default"): "Magazines over your shoulder", on to start, beside the belt's pouch
+    case kAmmoShoulder: return opt.mag_shoulder && reload_pouch_on();
     }
     return false;
 }
@@ -1658,14 +1676,16 @@ bool holster_at_hip(int h) {
 const char* holster_name(int h) {
     if (h == kGunHolster) return opt.gun_on_hip ? "hip (guns)" : "shoulder (guns)";
     if (h == kMeleeHolster) return opt.gun_on_hip ? "shoulder (melee)" : "hip (melee)";
-    static const char* const kNames[] = {"", "", "belt pouch", "chest pocket", "ammo pouch"};
+    static const char* const kNames[] = {"", "", "belt pouch", "chest pocket", "ammo pouch", "shoulder ammo pocket"};
     return h >= 0 && h < kHolsterCount ? kNames[h] : "?";
 }
 
 // The holster's place (tracking: x right, y up, -z forward from the eyes): on the body, turned with it; left-handed
 // mirrors left and right. The shoulder's is at the top of the main-hand shoulder, a little behind it (reached over the
 // shoulder, the way a slung weapon is); the hip's at the main-hand hip; the supplies pouch at the other hip, a little
-// behind it; the ammo pouch in front of that, at the front of the belt (where magazine pouches are worn).
+// behind it; the ammo pouch in front of that, at the front of the belt (where magazine pouches are worn); the shoulder
+// ammo pocket over the off hand's own shoulder (0.1.18: the left one, the right when left-handed), a little behind it as
+// the shoulder holster is.
 Vec3 holster_place(int h) {
     const float H = player_height_m();
     const float mx = opt.left_handed ? -1.0f : 1.0f;
@@ -1674,6 +1694,7 @@ Vec3 holster_place(int h) {
     else if (holster_at_hip(h)) l = {0.20f * mx, -0.40f * H, -0.02f};
     else if (h == kPouch) l = {-0.20f * mx, -0.40f * H, 0.06f};
     else if (h == kAmmo) l = {-0.10f * mx, -0.38f * H, -0.06f};
+    else if (h == kAmmoShoulder) l = {-0.16f * mx, -0.10f * H, 0.06f};
     else l = {0.0f, -0.22f * H, -0.12f};  // the chest pocket: the flashlight
     if (opt.seated && (holster_at_hip(h) || h == kPouch || h == kAmmo)) l.y = -0.33f * H;
     // From the eyes with the head level: looking down at the belt does not take the belt down with the eyes.
@@ -1687,7 +1708,8 @@ float holster_radius(int h) {
     switch (h) {
     case kGunHolster:
     case kMeleeHolster: return std::clamp(opt.holster_radius_cm, 5.0f, 40.0f) * 0.01f;
-    case kAmmo: return std::clamp(opt.ammo_pouch_radius_cm, 5.0f, 40.0f) * 0.01f;
+    case kAmmo:
+    case kAmmoShoulder: return std::clamp(opt.ammo_pouch_radius_cm, 5.0f, 40.0f) * 0.01f;
     case kLightPocket: return std::clamp(opt.chest_light_radius_cm, 4.0f, 20.0f) * 0.01f;  // 0.1.17: 7 cm (was 13)
     default: return 0.13f;
     }
@@ -4286,17 +4308,41 @@ void update_holsters() {
         for (int k = 0; k < kHolsterCount; k++) {
             if (!holster_on(k)) continue;
             // Weapons from the main hand; the pouch and the light pocket from either; the ammo pouch from the off hand
-            // (the main hand holds the gun).
-            if (!is_main && k != kPouch && k != kLightPocket && k != kAmmo) continue;
-            if (is_main && k == kAmmo) continue;
+            // (the main hand holds the gun), the shoulder ammo pocket too (0.1.18).
+            if (!is_main && k != kPouch && k != kLightPocket && k != kAmmo && k != kAmmoShoulder) continue;
+            if (is_main && (k == kAmmo || k == kAmmoShoulder)) continue;
             const float d = length(s.grip.position - holster_place(k));
             const bool over = d < holster_radius(k);
             if (over && !holsters[k].hovered[h]) buzz(h, 0.22f, 0.02f, 180.0f);
             holsters[k].hovered[h] = over;
             if (over && d < best) best = d, near_h = k;
         }
+        // 0.1.18 (issue 4: "Grabbing a fresh mag is difficult ... the ability to grab anywhere after ejecting a mag"):
+        // "Grab magazines anywhere": with the magazine (battery) out, the off hand closing anywhere takes a new one,
+        // except on the gun (within 12 cm of its line or its two-hand grip: that hand holds the gun, as before), on a
+        // door or an item it can use, or at a pouch or pocket (each its own). Off to start (0.1.18, owner: the belt
+        // and the shoulder by default, "grab anywhere a toggle still if wanted").
+        if (down && near_h < 0 && !is_main && opt.mag_anywhere && view_mode == ViewMode::kFirstPerson &&
+            reload_needs_part() && hover_event[h] < 0 && door_hold.hand != h) {
+            bool on_gun = false;
+            float off_gun = -1.0f;
+            if (wf_one_hand.placed) {
+                const Vec3 p = body_shown[h].position;
+                const Vec3 tip = frame_point(wf_one_hand, wf_one_hand.hold->tip);
+                off_gun = seg_seg(p, p, wf_one_hand.base, tip);
+                on_gun = off_gun < 0.12f;
+                if (wf_one_hand.hold->second) on_gun |= length(p - second_spot(wf_one_hand)) < 0.12f;
+            }
+            if (!on_gun && reload_take_from_pouch(h))
+                rt_log("VR: frame %d: the %s hand took the new magazine where it closed (Grab magazines anywhere; %.0f cm "
+                       "from the gun's line)", rt_frame, h == kLeft ? "left" : "right", off_gun * 100.0f);
+        }
         if (down && near_h >= 0) {
-            if (near_h == kAmmo) {
+            if (near_h == kAmmo || near_h == kAmmoShoulder) {
+                if (near_h == kAmmoShoulder)
+                    rt_log("VR: frame %d: the %s hand reached over its shoulder for ammo (%.1f cm from the pocket, "
+                           "within %.0f)", rt_frame, h == kLeft ? "left" : "right", best * 100.0f,
+                           holster_radius(kAmmoShoulder) * 100.0f);
                 reload_take_from_pouch(h);  // a magazine, shell or battery (or a click: none to spare)
             } else if (near_h == kPouch) {
                 pouch_frames = 4;  // the supplies (health drinks, ampoules): the game's own menu
@@ -4435,7 +4481,10 @@ bool queue_extra(int learned_slot, const Vec3& pg, const Vec3& pt, const Vec3& c
         Sweep& s = sweeps_sent[sweep_next];
         sweep_next = (sweep_next + 1) % 16;
         s.hand = hand, s.slot = slot, s.what = what, s.speed = speed, s.at = now;
-        for (int i = 0; i < 3; i++) s.way[i] = h.cur_tip[i] - h.prev_tip[i];  // as the game takes it (0x4B37AD)
+        s.kind = h.kind, s.battle_id = h.battle_id;
+        // as the game takes it: kind 2 (0x4B37AD) the tip's motion; 0.1.18, kind 3 (0x4B342A: a heavy weapon's sweep,
+        // tested at sub-steps by 0x4B2700) the tip now from the grip before
+        for (int i = 0; i < 3; i++) s.way[i] = h.cur_tip[i] - (h.kind == 3 ? h.prev_grip[i] : h.prev_tip[i]);
     }
     return true;
 }
@@ -4445,6 +4494,10 @@ int borrow(bool club) {
     static const int kOrderClub[4] = {5, 7, 6, 4};
     static const int kOrderPunch[4] = {4, 5, 6, 7};
     const int* order = club ? kOrderClub : kOrderPunch;
+    // 0.1.18: a slash-like attack (kind 2) first: the pipe's and the maul's are kind 3, which 0.1.17 then dropped, so
+    // a gun as a club never hit once the pipe had been used (the katana's slash is as strong as the pipe's: 130)
+    for (int i = 0; i < 4; i++)
+        if (learned[order[i]].id >= 0 && learned[order[i]].kind == 2) return order[i];
     for (int i = 0; i < 4; i++)
         if (learned[order[i]].id >= 0) return order[i];
     return -1;
@@ -4495,6 +4548,7 @@ void update_swings() {
         last_seg_valid = false;
         return;
     }
+    if (!learned_loaded) load_learned();  // 0.1.18: the attacks known before the game queues one (contact hits)
     for (int h = 0; h < 2; h++) {
         const HandState& s = hands[h];
         Swing& sw = swings[h];
@@ -4504,6 +4558,14 @@ void update_swings() {
             sw.active = false, sw.travel = 0, sw.seg_valid = false;
             continue;
         }
+        // 0.1.18 (issue 4: "Melee with anything but the knife really sucks, and takes forever ... the object touching
+        // the enemy without relying on any character animations to confirm the attack, As the pipe is useless"): a
+        // heavy weapon's swing hits at contact with its own attack (the pipe's and the maul's are kind 3, which 0.1.17
+        // never sent: they hit only once the game's own swing reached its volume, about a second after the arm's, and
+        // held her still 1.2 s after each), and presses no attack of the game's (Heavy weapon swing animation off)
+        const bool contact_only =
+            what == kHeavy && !opt.heavy_swing_animation && slot >= 0 && slot < 20 && learned[slot].id >= 0;
+        const bool game_attack = (what == kLight || what == kHeavy || what == kStun) && !contact_only;
         const Thresholds t = thresholds(what);
         Vec3 g_now, tip_now;
         float radius;
@@ -4529,7 +4591,7 @@ void update_swings() {
             if (s.speed >= t.speed * 0.6f) sw.travel = std::min(0.75f, sw.travel + s.speed * motion_dt());
             sw.fast_for = s.speed >= t.speed ? sw.fast_for + motion_dt() : 0.0f;
         } else {
-            if (sw.active && !sw.fired && (what == kLight || what == kHeavy || what == kStun) &&
+            if (sw.active && !sw.fired && game_attack &&
                 sw.most_speed >= t.speed && sw.most_fast >= 0.025f && sw.travel >= t.travel) {
                 // 0.1.7 (owner 140): a swing fast and long enough that pressed no game attack, and why
                 static int told = 0;
@@ -4559,10 +4621,9 @@ void update_swings() {
             sw.most_net = std::max(sw.most_net, net);
         }
         const float cooldown = slot == 7 ? 0.56f : t.cooldown;
-        const bool game_attack = what == kLight || what == kHeavy || what == kStun;
         // The swing felt once it is a real one (the PC mod's speed, travel and distance): a melee weapon's swing
         // presses the game's own attack. A hit is not waited for: it comes at contact (below).
-        const bool heavy_busy = what == kHeavy && (now < still_until || pending.armed);
+        const bool heavy_busy = what == kHeavy && !contact_only && (now < still_until || pending.armed);
         if (sw.armed && sw.active && !sw.fired && !heavy_busy && now - sw.last >= cooldown && s.speed >= t.speed &&
             sw.fast_for >= 0.025f && sw.travel >= t.travel && net >= t.net) {
             sw.armed = false;
@@ -4580,6 +4641,8 @@ void update_swings() {
             buzz(h, what == kHeavy ? 0.65f : 0.45f, 0.06f);
             if (game_attack) fire_game_attack(sw, slot, what, g_now, tip_now, radius);
             else if (what == kUnknown) punches_thrown++;
+            // 0.1.18: no game attack, so no swing sound of its: the weapon's own swish through the air
+            if (contact_only && !sw.landed) hand_sound(kSoundSwing, tip_now, slot);
             if ((what == kGun || what == kUnknown) && borrow(what == kGun) < 0) {
                 static bool told[2];
                 if (!told[what == kGun]) {
@@ -4601,8 +4664,9 @@ void update_swings() {
         int ls = -1;
         if (what == kGun || what == kUnknown) ls = borrow(what == kGun);
         else if (what != kStun && slot >= 0 && slot < 20 && learned[slot].id >= 0) ls = slot;
-        if (ls >= 0 && learned[ls].kind != 2) ls = -1;
-        const bool heavy_recovering = what == kHeavy && now < still_until && !sw.fired;
+        // 0.1.18: a heavy weapon's own kind 3 too (contact_only: it is its only hit)
+        if (ls >= 0 && learned[ls].kind != 2 && !(contact_only && ls == slot && learned[ls].kind == 3)) ls = -1;
+        const bool heavy_recovering = what == kHeavy && !contact_only && now < still_until && !sw.fired;
         // 0.1.3 (owner 84): a sweep from 80% of the swing's speed and half its fast travel (0.1.2: 60% and a third, a
         // gentle move's), so a hand that only moves meets no one and makes no hit's sound.
         if (ls >= 0 && sw.active && !sw.landed && sw.seg_valid && !heavy_recovering && s.speed >= t.speed * 0.8f &&
@@ -4669,7 +4733,12 @@ void update_grabbing() {
         const float pg = h == kLeft ? prev.left_grip : prev.right_grip;
         if (!s.valid || !(g > 0.6f && pg <= 0.6f)) continue;
         if (door_hold.hand == h) continue;  // 0.1.10: still holding a door's handle (its grip eased and closed again)
-        if (s.holding_weapon || s.on_foregrip || reload_owns_hand(h)) continue;
+        if (s.on_foregrip || reload_owns_hand(h)) continue;
+        // 0.1.18 (issue 4: "Interaction with the world stops working often (Opening doors, Grabbing items, Etc) ... when
+        // i engage in combat of any kind"): a weapon stays in the main hand after a fight, and that hand used nothing
+        // (0.1.17 left it out). It now uses what it is on (a door's handle, an item, a thing to examine), the weapon
+        // kept in it; closed on nothing it does nothing (no press of the game's button with a weapon ready).
+        if (s.holding_weapon && hover_event[h] < 0) continue;
         bool over_holster = false;
         for (int k = 0; k < kHolsterCount; k++) over_holster |= holster_on(k) && holsters[k].hovered[h];
         if (over_holster) continue;
@@ -4698,12 +4767,19 @@ void update_grabbing() {
                 continue;
             }
             grab_frames = 3;
+            // 0.1.18 (issue 4): a swing's pulses of the game's aim and attack still under way would make this press an
+            // attack (the game's attack is its action button with its aim held): the hand's use comes first
+            aim_pulse_until = std::min(aim_pulse_until, now);
+            attack_until = std::min(attack_until, now);
             if (opt.take_by_hand && map_ready()) {
                 hand_action.hand = h;
                 hand_action.world = world_point(s.shown.position + rotate(s.shown.orientation, Vec3{0, -0.06f, 0}));
                 hand_action.frames = 4;
                 hand_action.found = false;
                 hand_action.hover = hover_event[h];
+                hand_action.retry_until = now + 2.0;  // 0.1.18 (issue 4; the rig: a shot held her 1.3 s)
+                hand_action.tries = 0;
+                hand_action.press_in = 0;
             } else if (opt.haptic_extra >= 1) buzz(h, 0.3f, 0.04f);  // "Extra vibration": pickups and doors
         }
     }
@@ -4749,7 +4825,12 @@ void update_door_hold() {
         hand_action.frames = 4;
         hand_action.found = false;
         hand_action.hover = d.event;
+        hand_action.retry_until = now + 2.0;  // 0.1.18 (issue 4; the rig: a shot held her 1.3 s)
+        hand_action.tries = 0;
+        hand_action.press_in = 0;
         grab_frames = 3;
+        aim_pulse_until = std::min(aim_pulse_until, now);
+        attack_until = std::min(attack_until, now);
         d.hand = -1;
         return;
     }
@@ -5707,7 +5788,25 @@ void combat_frame() {
     ref_dump();        // (session 39, the rig: SH3_REF_DUMP, the game's own hands as drawn)
     ref_read_played(); // (session 39, the rig: SH3_FIT_REF, her hand as drawn against the game's)
     update_swings();
-    if (hand_action.frames > 0 && --hand_action.frames == 0 && !hand_action.found && hand_action.hand >= 0) {
+    if (hand_action.press_in > 0 && --hand_action.press_in == 0 && hand_action.frames > 0 && !hand_action.found)
+        grab_frames = 3;
+    const float main_trigger_now = main_hand() == kLeft ? fi.controls.left_trigger : fi.controls.right_trigger;
+    if (hand_action.frames == 1 && !hand_action.found && hand_action.hand >= 0 && hand_action.hover >= 0 &&
+        now < hand_action.retry_until && hands[hand_action.hand].valid && in_play() && !game.event_hold &&
+        !game.gesture && main_trigger_now < 0.6f && now >= attack_until && now >= aim_pulse_until) {
+        // 0.1.18 (issue 4): the hand could use something and the game used nothing yet: asked again (the button let go
+        // for a frame first, so the game sees a new press), up to 2 s (the rig: after a shot she stood aiming, then
+        // lowered the gun, 1.3 s that took no use). The trigger pulled or a swing under way ends it: the asking holds
+        // the gun's trigger and the game's attack back, and the player's own wish comes first.
+        hand_action.frames = 5;
+        hand_action.press_in = 1;
+        hand_action.tries++;
+        grab_frames = 0;
+        static int told = 0;
+        if (told++ < 20)
+            rt_log("VR: frame %d: the %s hand's use of event %d not taken yet (the game busy): asked again (%d)",
+                   rt_frame, hand_action.hand == kLeft ? "left" : "right", hand_action.hover, hand_action.tries);
+    } else if (hand_action.frames > 0 && --hand_action.frames == 0 && !hand_action.found && hand_action.hand >= 0) {
         // 0.1.7 (a player's 0.1.6 log: the left hand could use the hall's far door, event 48, again and again and no
         // use was ever logged): a closing hand's use that found nothing says so, with what the hand could use then
         // (every time it could use something; a hand closed on nothing only the first 20 times, so grabs at the air
@@ -5750,8 +5849,8 @@ bool sim_second_spot(float out[3]) {
     return true;
 }
 // The PC rig (xr_sim's "lh_at_holster N" / "rh_at_holster N", 0.1.6): a holster's place (tracking), N 1 the gun's, 2
-// the melee weapon's, 3 the belt pouch, 4 the chest pocket, 5 the ammo pouch; lh_x... then metres from it (the radius
-// options checked at a known distance).
+// the melee weapon's, 3 the belt pouch, 4 the chest pocket, 5 the ammo pouch, 6 the shoulder ammo pocket; lh_x... then
+// metres from it (the radius options checked at a known distance).
 bool sim_holster_spot(int n, float out[3]) {
     if (n < 1 || n > kHolsterCount) return false;
     const Vec3 s = holster_place(n - 1);
@@ -6069,7 +6168,9 @@ bool hand_reach_point(int h, Vec3& world) {
     // after 0.5 s of play (vr171: a single play frame between the opening's shots felt the game's own event)
     if (!opt.grabbing || !opt.take_by_hand || play_time < 0.5f || !map_ready() || h < 0 || h > 1) return false;
     const HandState& s = hands[h];
-    if (!s.valid || s.holding_weapon || s.on_foregrip || reload_owns_hand(h) || light_hand == h) return false;
+    // 0.1.18 (issue 4): the hand holding the weapon too (it stays in the hand after a fight): it feels and uses what
+    // it reaches (update_grabbing)
+    if (!s.valid || s.on_foregrip || reload_owns_hand(h) || light_hand == h) return false;
     if (door_hold.hand == h) return false;  // 0.1.10: holding a door's handle
     for (int k = 0; k < kHolsterCount; k++)
         if (holster_on(k) && holsters[k].hovered[h]) return false;
@@ -6161,8 +6262,13 @@ void combat_pad(Sh3VrPad& p, uint16_t& add, bool& block_attack) {
         }
         was_pulled = t;
     }
-    if (now < aim_pulse_until) add |= 1u << kRT;
-    if (now >= attack_from && now < attack_until) add |= 1u << kA;
+    if (grab_frames > 0 || hand_action.press_in > 0) {
+        // 0.1.18 (issue 4): a hand's use is the game's action button with no aim held (with it held, an attack)
+        block_attack = true;
+    } else {
+        if (now < aim_pulse_until) add |= 1u << kRT;
+        if (now >= attack_from && now < attack_until) add |= 1u << kA;
+    }
     if (grab_frames > 0) {
         add |= 1u << kA;
         grab_frames--;
@@ -7079,6 +7185,22 @@ void combat_melee_landed(const float way[3], const float point[3], uint32_t char
             std::fabs(s.way[2] - way[2]) <= tol)
             found = i;
     }
+    // 0.1.18: a heavy weapon's kind 3 sweep, should its way not match (its sub-stepped test), by its attack id sent
+    // this frame or the one before (never while the game's own attack is under way: its volumes share the id)
+    if (found < 0 && !pending.armed) {
+        double best = -1;
+        for (int i = 0; i < 16; i++) {
+            const Sweep& s = sweeps_sent[i];
+            if (s.hand >= 0 && s.kind == 3 && s.battle_id == battle_id && now - s.at <= 0.05 && s.at > best)
+                best = s.at, found = i;
+        }
+        if (found >= 0) {
+            static int told = 0;
+            if (told++ < 10)
+                rt_log("VR: frame %d: a hit of attack %d told as a kind 3 sweep by its id (its way %.1f %.1f %.1f)",
+                       rt_frame, battle_id, way[0], way[1], way[2]);
+        }
+    }
     const Vec3 at{point[0], point[1], point[2]};
     const float wl = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
     const float wn = wl > 1e-4f ? 1.0f / wl : 0.0f;
@@ -7131,8 +7253,10 @@ void combat_melee_landed(const float way[3], const float point[3], uint32_t char
     // limits as a swing that counted (update_swings), so contact hits never press the game's attack faster than it.
     const float landed_cooldown = s.slot == 7 ? 0.56f : thresholds(s.what).cooldown;
     const bool landed_busy = s.what == kHeavy && (now < still_until || pending.armed);
-    if ((s.what == kLight || s.what == kHeavy) && !sw.fired && s.hand == main_hand() && s.slot == game.weapon &&
-        !landed_busy && now - sw.last >= landed_cooldown) {
+    // 0.1.18 (issue 4): a heavy weapon's contact hit presses nothing more (Heavy weapon swing animation off)
+    const bool contact_only = s.what == kHeavy && !opt.heavy_swing_animation;
+    if ((s.what == kLight || s.what == kHeavy) && !contact_only && !sw.fired && s.hand == main_hand() &&
+        s.slot == game.weapon && !landed_busy && now - sw.last >= landed_cooldown) {
         sw.fired = true;
         sw.armed = false;
         sw.last = now;

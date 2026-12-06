@@ -447,6 +447,12 @@ void update_hint(const GunProfile* g) {
     const char* side = right ? "left" : "right";
     char text[160] = "";
     if (now - no_ammo_at < 2.0) std::snprintf(text, sizeof text, "No spare %s", g->part == kShell ? "shells" : "ammo");
+    else if (st.phase == kNeedPart && opt.mag_anywhere)  // 0.1.18 (issue 4)
+        std::snprintf(text, sizeof text, "Squeeze the %s grip anywhere off the gun for a new %s", side,
+                      part_name(g->part));
+    else if (st.phase == kNeedPart && opt.mag_shoulder)  // 0.1.18 (owner): the belt or over the shoulder
+        std::snprintf(text, sizeof text, "Take a new %s from your belt or over your %s shoulder (squeeze the grip)",
+                      part_name(g->part), side);
     else if (st.phase == kNeedPart)
         std::snprintf(text, sizeof text, "Take a new %s from the front of your belt, %s side (squeeze the grip)",
                       part_name(g->part), side);
@@ -618,6 +624,14 @@ bool reload_take_from_pouch(int hand) {
     rt_log("VR: a %s taken from the ammo pouch for the %s%s", part_name(g->part), g->name,
            st.old_in ? " (the old one still in)" : "");
     return true;
+}
+
+// 0.1.18 (issue 4: "Grabbing a fresh mag is difficult ... the ability to grab anywhere after ejecting a mag"): the
+// magazine (or battery) is out and a new one is wanted: "Grab magazines anywhere" lets the off hand take it wherever it
+// closes (sh3vr_combat.cpp update_holsters: not on the gun, a door, an item or another pouch)
+bool reload_needs_part() {
+    const GunProfile* g = profile();
+    return g && g->part != kShell && hands_ready() && st.phase == kNeedPart && !seating();
 }
 
 bool reload_owns_hand(int hand) {

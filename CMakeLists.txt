@@ -74,7 +74,7 @@ elseif(WIN32)
   target_compile_definitions(sh3 PRIVATE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS SDL_MAIN_HANDLED)
   set_property(SOURCE ${RT} src/compat/win/compat_win.c APPEND PROPERTY COMPILE_OPTIONS
                -include ${CMAKE_SOURCE_DIR}/src/compat/win/compat_force.h)
-  target_link_libraries(sh3 PRIVATE ${SH3_SDL2_DIR}/lib/SDL2.lib dbghelp opengl32)
+  target_link_libraries(sh3 PRIVATE ${SH3_SDL2_DIR}/lib/SDL2.lib dbghelp opengl32 shell32 ole32 user32)
   target_link_options(sh3 PRIVATE -Wl,/STACK:16777216 -Wl,/DEBUG:FULL)
   add_custom_command(TARGET sh3 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
                      ${SH3_SDL2_DIR}/lib/SDL2.dll $<TARGET_FILE_DIR:sh3>)

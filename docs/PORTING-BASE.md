@@ -9,6 +9,18 @@ engine), change only that, and check it against this tree's behaviour on the PC 
 This page says which parts carry over as they are, which are this game's own glue to redo for the next game, and the
 values that were tuned to be right.
 
+**0.1.18 on top of the base** (a player's report, issue 4; the base's grips, elbows and pointer untouched). Carry these
+over too:
+- The weapon hand uses doors and items like the free hand (`hand_reach_point`, `update_grabbing`), and a use the game
+  does not take at once is asked again for up to 2 s, ended by the trigger or a swing (`hand_action.retry_until`).
+- Magazines from the belt's ammo pouch and from an ammo pocket over the off hand's own shoulder (`kAmmoShoulder`,
+  "Magazines over your shoulder", on); "Grab magazines anywhere" off to start.
+- Heavy weapons hit at contact with the weapon's own attack, no game swing ("Heavy weapon swing animation" off); each
+  melee weapon's attack id known from the start (`load_learned` kKnown), the stomp never learned as one.
+- The guide dot drawn on this frame's barrel line at the probe's distance (`guide_hit`).
+- The PC VR release: the same exe on OpenXR (`host_win_pc.c`: the game folder picker, `sh3.log`, message boxes;
+  `tools/package_pc.py`; `tools/pcvr_null.ps1` on SteamVR's null driver).
+
 ## What carries over unchanged
 
 These know nothing about Silent Hill 3. Copy them as they are (keep their SPDX lines and the credits below).

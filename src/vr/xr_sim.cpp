@@ -381,7 +381,8 @@ public:
                                                                                      number("lh_z")};
             // SH3 (0.1.6), "lh_at_holster N" / "rh_at_holster N": the controller at a holster's place
             // (sh3vr_combat.cpp sim_holster_spot: 1 the gun's, 2 the melee weapon's, 3 the belt pouch, 4 the chest
-            // pocket, 5 the ammo pouch), its lh_x lh_y lh_z (rh_...) then metres from it: the radius options checked.
+            // pocket, 5 the ammo pouch, 6 the shoulder ammo pocket), its lh_x lh_y lh_z (rh_...) then metres from it: the
+            // radius options checked.
             const int at_holster = (int)number(side == 0 ? "lh_at_holster" : "rh_at_holster");
             if (at_holster != 0 && sh3q::sim_holster_spot(at_holster, spot))
                 out.hand_aim[side].position =

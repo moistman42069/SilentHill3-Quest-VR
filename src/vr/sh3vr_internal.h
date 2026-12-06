@@ -138,6 +138,11 @@ struct Options {
     int swing_needed = 1;        // 0.1.8 (owner message 146: "make sure the melee isnt too senstiive off the bat"): how
                                  // hard a real swing must be: 0 light (0.1.7's), 1 normal, 2 hard
     bool physical_melee = true;
+    bool heavy_swing_animation = false;  // 0.1.18 (issue 4: "Melee with anything but the knife really sucks, and takes
+                                         // forever ... the object touching the enemy without relying on any character
+                                         // animations"): off, a heavy weapon (pipe, katana, maul, beam saber) hits where
+                                         // and when it touches and presses no attack of the game's (her animation and its
+                                         // second's stand); on, as 0.1.17 (her own attack too)
     float melee_damage_pct = 200.0f;  // 0.1.7 (a player on 0.1.6: "The enemies seem to take an absurd amount of knifing to
                                       // kill"): physical melee and punches deal this much of the game's damage
     bool punches = true;
@@ -158,6 +163,11 @@ struct Options {
     bool take_by_hand = true;    // LIST 45: items taken by closing the hand on them (the game's own pick-up runs)
     bool door_by_hand = true;    // 0.1.10 (owner 170, 171): a door's handle taken and pulled or pushed to open it
     bool manual_reload = true;   // LIST 46: guns reloaded with the hands (sh3vr_reload.cpp)
+    bool mag_shoulder = true;    // 0.1.18 (owner: "grab from waist and shoulder for mags, left/right shoulder
+                                 // accordingly. this will be the default"): an ammo pocket over the off hand's shoulder
+    bool mag_anywhere = false;   // 0.1.18 (issue 4: "the ability to grab anywhere after ejecting a mag"): with the
+                                 // magazine out, the off hand closing anywhere off the gun takes a new one; off to start
+                                 // (owner: "grab anywhere a toggle still if wanted")
     bool hand_sounds = true;     // a sound for every hand action (holsters, the pouch, the slide, a hand on a wall...: sh3vr_sounds.cpp)
     bool wrist_health = true;    // LIST 49: the health and stamina bars on her left wrist, where her watch is, shown when
                                  // looked at; 0.1.6 "Health and stamina on your wrist", on the View page (owner 111: a toggle)
@@ -774,6 +784,7 @@ void combat_shot();
 void reload_frame();                    // combat_frame, after the weapon is known, before the holsters
 bool reload_pouch_on();                 // the ammo pouch (sh3vr_combat.cpp's kAmmo) gives the off hand a part now
 bool reload_take_from_pouch(int hand);  // the off hand closed at the ammo pouch: true when the reload took the grip
+bool reload_needs_part();               // 0.1.18: the magazine (battery) is out, a new one wanted (Grab magazines anywhere)
 bool reload_owns_hand(int hand);        // a part held or the slide worked: no two-hand grip, no grabbing with it
 bool reload_blocks_fire();              // the magazine out, or the slide / pump still to work
 bool reload_blocks_game();              // sh3vr_block_game_reload
@@ -865,6 +876,7 @@ enum HandSound {
     kSoundStruggle,         // a shake of a controller counted toward breaking free of a hold (owner message 38)
     kSoundMenu,             // the VR menu opened (detail 1) or closed (0) (owner 80, session 16: held left menu button)
     kSoundUse,              // 0.1.7: the action button (or a hand) used something: a door, an item, a thing examined
+    kSoundSwing,            // 0.1.18: a heavy weapon's swing through the air (no game attack plays its own then)
     kSoundCount
 };
 // A hand action's sound at a place (world), heard from there (session 9: mixed over the game's sound, src/win32/dsound.c

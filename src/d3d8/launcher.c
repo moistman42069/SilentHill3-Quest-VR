@@ -451,6 +451,15 @@ void launcher_run(void) {
     rt_game_setup();
     return;
 #endif
+#ifdef _WIN32
+    /* SH3 Quest VR 0.1.18, the PC VR release: in VR straight in, as on the Quest (the player is in the headset, with its
+     * controllers: this launcher is the monitor's); the VR menu (the left menu button held) has every option. With VR
+     * off in sh3vr.ini, this launcher as sh3-nx has it. */
+    {
+        extern int sh3vr_enabled(void);
+        if (sh3vr_enabled()) { rt_game_setup(); return; }
+    }
+#endif
 #ifndef __SWITCH__
     /* Scripted runs (SH3_KEYS) go straight to the game; SH3_LAUNCHER=1 keeps the launcher for testing it. */
     if (getenv("SH3_KEYS") && !getenv("SH3_LAUNCHER")) { rt_game_setup(); return; }

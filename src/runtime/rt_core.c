@@ -13,6 +13,14 @@
 #include <switch.h>
 #include <netinet/in.h>  /* __nxlink_host */
 #endif
+#ifdef _WIN32
+/* SH3 Quest VR 0.1.18, the PC VR release: sh3.log in the game folder (as on the Quest), not on the rig (its runs keep
+ * their own log from stderr: QUEST_SIM_OUT) */
+static int pc_log_file;
+/* host_win_pc.c: the game folder when none was given (or NULL), and a message box */
+const char *host_pc_game_folder(void);
+void host_pc_tell(const char *text);
+#endif
 
 /* ---- register file and runtime globals the generated code links against ---- */
 #ifndef RECOMP_MMX_DEFINED  /* recomp_types.h only declares it for generated code */
@@ -79,6 +87,27 @@ void rt_log(const char *fmt, ...) {
     }
     pthread_mutex_unlock(&log_lock);
 #endif
+#ifdef _WIN32
+    if (pc_log_file) {
+        static FILE *pc_log;
+        static pthread_mutex_t pc_lock = PTHREAD_MUTEX_INITIALIZER;
+        pthread_mutex_lock(&pc_lock);
+        if (!pc_log) {
+            remove("sh3-previous.log");
+            rename("sh3.log", "sh3-previous.log");
+            pc_log = fopen("sh3.log", "w");
+            if (!pc_log) pc_log_file = 0;
+        }
+        if (pc_log) {
+            va_start(ap, fmt);
+            vfprintf(pc_log, fmt, ap);
+            va_end(ap);
+            fputc('\n', pc_log);
+            fflush(pc_log);
+        }
+        pthread_mutex_unlock(&pc_lock);
+    }
+#endif
 }
 
 static void dump_icall_trace(FILE *f) {
@@ -134,6 +163,14 @@ _Noreturn void rt_fatal(const char *fmt, ...) {
         host_backtrace(fileno(outs[i]));
     }
     if (log) fclose(log);
+#ifdef _WIN32
+    if (pc_log_file) {  /* 0.1.18, the PC VR release: a player's PC has no console to read it from */
+        char text[700];
+        snprintf(text, sizeof text, "Silent Hill 3 Quest VR stopped: %s\n\nsh3-crash.log and sh3.log in the game "
+                 "folder have the details.", msg);
+        host_pc_tell(text);
+    }
+#endif
     _exit(1);
 }
 
@@ -691,8 +728,22 @@ int main(int argc, char **argv) {
 #else
     const char *dir = argc > 1 ? argv[1] : getenv("SH3_DIR");
 #endif
+#ifdef _WIN32
+    if (!dir) {
+        dir = host_pc_game_folder();
+        if (!dir) {
+            host_pc_tell("No Silent Hill 3 folder was picked. Start SH3QuestVR.exe again and pick the folder Silent "
+                         "Hill 3 (PC) is installed in, or unpack this release into that folder.");
+            return 1;
+        }
+    }
+#endif
     if (dir) snprintf(rt_game_dir, sizeof rt_game_dir, "%s", dir);
     if (chdir(rt_game_dir)) rt_fatal("cannot enter %s", rt_game_dir);
+#ifdef _WIN32
+    pc_log_file = getenv("QUEST_SIM_OUT") == NULL && getenv("QUEST_SIM_SCRIPT") == NULL;
+    rt_log("SH3 Quest VR (PC): game folder %s", rt_game_dir);
+#endif
     /* SH3 Quest VR: the last run's crash report is kept as sh3-crash-previous.log, so sh3-crash.log is only ever
      * this run's (rt_fatal appends to it). */
     remove("sh3-crash-previous.log");

@@ -138,6 +138,7 @@ const OptionRow kRows[] = {
     CH(grip_spot, "Two-hand grip spot", "Hands and weapons", kGripSpot, false),  // 0.1.7 (owner message 124)
     SW(grip_anywhere, "Hold weapons anywhere", "Hands and weapons", false),  // 0.1.8 (owner message 146)
     SW(physical_melee, "Physical melee", "Hands and weapons", false),
+    SW(heavy_swing_animation, "Heavy weapon swing animation", "Hands and weapons", false),  // 0.1.18 (issue 4), off
     CH(swing_needed, "Swing strength needed", "Hands and weapons", kSwingNeeded, false),  // 0.1.8 (owner message 146)
     NU(melee_damage_pct, "Melee damage", "Hands and weapons", 50.0f, 400.0f, 25.0f, "%", false),  // 0.1.7
     SW(punches, "Punches", "Hands and weapons", false),
@@ -155,6 +156,8 @@ const OptionRow kRows[] = {
     SW(take_by_hand, "Take items with your hand", "Hands and weapons", false),
     SW(door_by_hand, "Open doors by hand", "Hands and weapons", false),  // 0.1.10 (owner 170, 171: on by default)
     SW(manual_reload, "Manual reload", "Hands and weapons", false),
+    SW(mag_shoulder, "Magazines over your shoulder", "Hands and weapons", false),  // 0.1.18 (owner), on
+    SW(mag_anywhere, "Grab magazines anywhere", "Hands and weapons", false),  // 0.1.18 (issue 4), off
     NU(ammo_pouch_radius_cm, "Ammo pouch radius", "Hands and weapons", 6.0f, 30.0f, 1.0f, "cm", false),  // owner 122
     SW(hand_sounds, "Hand sounds", "Hands and weapons", false),
     SW(blocking, "Block with your weapon or arms", "Hands and weapons", false),
@@ -3352,6 +3355,28 @@ void sim_third_person(bool on) {
 
 using namespace sh3q;
 
+#if defined(_WIN32)
+extern "C" void host_pc_tell(const char* text);  // src/runtime/host_win_pc.c
+#endif
+
+namespace {
+// 0.1.18, the PC VR release: VR could not start on a player's PC (not the rig's scripted headset): said in a box, as
+// the game then runs flat on the monitor.
+void pc_vr_failed(const char* why) {
+#if defined(_WIN32)
+    if (std::getenv("QUEST_SIM_SCRIPT") || std::getenv("QUEST_SIM")) return;
+    char text[640];
+    std::snprintf(text, sizeof text,
+                  "VR did not start: %s.\n\nThe game runs flat on the monitor. Start SteamVR (or your headset's PC app, "
+                  "with it set as the OpenXR runtime) before SH3QuestVR.exe, then start it again. sh3.log in the game "
+                  "folder has the details.", why);
+    host_pc_tell(text);
+#else
+    (void)why;
+#endif
+}
+}  // namespace
+
 extern "C" {
 
 void sh3vr_log(int level, const char* text) { log_cb(level, text); }
@@ -3368,6 +3393,8 @@ int sh3vr_start(void) {
                "controllers as the game's pad");
     if (!gl_caps.multiview) {
         rt_log("VR: the graphics driver has no GL_OVR_multiview2: the game runs flat");
+        pc_vr_failed("the graphics driver has no GL_OVR_multiview2 (both eyes drawn in one pass); update the graphics "
+                     "driver");
         return 0;
     }
     for (int i = 0; i < 32; i++) eye_ident[i] = (i % 16) % 5 == 0 ? 1.0f : 0.0f;
@@ -3389,6 +3416,7 @@ int sh3vr_start(void) {
         rt_log("VR: the headset did not start (%s): the game runs flat", why.c_str());
         delete hs;
         hs = nullptr;
+        pc_vr_failed(why.c_str());
         return 0;
     }
     hs->target_size(kTargetLeftEye, eye_w, eye_h);

@@ -1,0 +1,50 @@
+# SH3 Quest VR, the PC rig (0.1.18, the owner after issue 4: "make it so you can grab from waist and shoulder for mags,
+# left/right shoulder accordingly. this will be the default with grab anywhere a toggle still if wanted"), about 2
+# minutes, the options as a new player has them. Run with QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312
+# QUEST_SIM_GRIP_TILT=60 SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return" SH3_GIVE="10:0,15:20" SH3_EQUIP=1
+# (the handgun empty, 20 in reserve).
+# The release, then the left hand over its own (left) shoulder: a magazine taken there (sh3.log "reached over its
+# shoulder", "a magazine taken"); seated, the slide worked, shots. The release again and the left hand closed out to
+# her left, 45 cm from the gun and away from every pocket: nothing taken ("Grab magazines anywhere" is off to start).
+# Then the belt's ammo pouch: the magazine from there as before, seated, shots.
+7400 shot m07400-empty
+7480 right_y -1
+7490 right_y 0
+7500 lh_at_holster 6
+7510 left_grip 1
+7516 shot m07516-from-the-shoulder
+7530 lh_at_holster 0
+7530 lh_at_reload 1
+7540 shot m07540-lined-up
+7550 lh_at_reload 2
+7570 left_grip 0
+7580 lh_at_reload 3
+7590 left_grip 1
+7600 lh_z 0.045
+7620 left_grip 0
+7630 lh_at_reload 0
+7630 lh_z 0
+7640 right_trigger 1
+7700 right_trigger 0
+7720 right_y -1
+7730 right_y 0
+7740 lh_x -0.250
+7740 lh_y 0.150
+7740 lh_z 0.000
+7750 left_grip 1
+7760 shot m07760-out-to-the-side-nothing
+7780 left_grip 0
+7790 lh_x 0
+7790 lh_y 0
+7790 lh_z 0
+7800 lh_at_holster 5
+7810 left_grip 1
+7820 shot m07820-from-the-belt
+7830 lh_at_holster 0
+7830 lh_at_reload 1
+7850 lh_at_reload 2
+7870 left_grip 0
+7880 lh_at_reload 0
+7900 right_trigger 1
+7960 right_trigger 0
+8000 quit 0

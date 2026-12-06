@@ -1,0 +1,32 @@
+# SH3 Quest VR, the PC rig (0.1.18, issue 4: "Interaction with the world stops working often (Opening doors, Grabbing
+# items, Etc) [Seems to be happening when i engage in combat of any kind]"), about 3 minutes. Run with
+# QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60 SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return"
+# SH3_GIVE="10:10,15:20" SH3_EQUIP=1 SH3_STEER_TO="-14500,21000;-13700,22500;-13406,23244" SH3_HP=100 SH3_STATE_LOG=1
+# The handgun stays in the right hand after a fight (0.1.17: that hand then used nothing). A shot at the start, the walk
+# of door275 to the park's gate (event 5), then a second shot right at the gate and, while that shot's recovery holds
+# her, the RIGHT hand (the gun in it) on the gate's handle where door275 put the left: taken, pulled 15 cm: the gate
+# used (sh3.log "the right hand took door event 5's handle", "used where the hand took it", the next area's load).
+7318 shot f07318-start
+7400 right_trigger 1
+7440 right_trigger 0
+7470 shot f07470-after-shot
+7740 left_y 1
+8100 left_y 0
+8104 rh_x -0.200
+8104 rh_y 0.100
+8104 rh_z -0.300
+8106 right_trigger 1
+8110 right_trigger 0
+8118 shot f08118-gun-hand-at-the-handle
+8128 right_grip 1
+8134 shot f08134-handle-taken
+8150 rh_z -0.150
+8156 shot f08156-pulled
+8175 right_grip 0
+8180 rh_x 0
+8180 rh_y 0
+8180 rh_z 0
+8200 shot f08200-opening
+8260 shot f08260-loading
+8400 shot f08400-next-area
+8500 quit 0

@@ -566,6 +566,7 @@ struct {
 Vec3 guide_world;
 bool guide_valid = false;
 int guide_age = 99;
+float guide_t = 0.0f;  // 0.1.18: metres along the barrel from the muzzle to where the ray met the world (guide_hit)
 
 // ---------------------------------------------------------------- GL
 
@@ -997,10 +998,15 @@ void read_answer(ProbeSet& s) {
         const float pen = answer.ray_pen[i];
         if (pen > 0) {
             Vec3 at = answer.ray_world[i];
+            // (the samples' distances as asked: 0.15 m, then 1.25 times each farther, ask_probes)
+            const float di = 0.15f * std::pow(1.25f, (float)i);
+            float t = di;
             if (i > 0 && answer.ray_ok[i - 1] && answer.ray_pen[i - 1] <= 0) {
                 const float a = answer.ray_pen[i - 1], b = pen;
                 at = lerp(answer.ray_world[i - 1], answer.ray_world[i], a / (a - b));
+                t = di / 1.25f + (di - di / 1.25f) * (a / (a - b));
             }
+            guide_t = t;
             guide_world = at;
             guide_valid = true;
             guide_age = 0;
@@ -6256,6 +6262,24 @@ const char* weapon_wall_line() { return weapon_hit_line; }
 
 bool guide_hit(Vec3& at) {
     if (!guide_valid || guide_age > 3 || !map_ready()) return false;
+    // 0.1.18 (issue 4: "Aiming isn't accurate, the dot does not line up with the gun"): the probe's answer comes a
+    // frame or more after it was asked, so the dot stood where the barrel pointed then and trailed a moving gun. Its
+    // distance along the barrel is kept and the dot drawn on this frame's barrel line (where the shot goes, sh3.c
+    // sub_004B3D50), so it never leaves the gun's line; only its distance is that frame's.
+    Vec3 from, dir;
+    if (guide_t > 0.0f && gun_ray(from, dir)) {
+        at = from + dir * guide_t;
+        // (the log: the probe's own point against this frame's line, every 4 s and when it is a degree off, 16 lines)
+        static int told = 0;
+        const Vec3 old = tracking_point(guide_world) - from;
+        const float off = length(old) > 1e-3f ? std::acos(std::clamp(dot(normalized(old), dir), -1.0f, 1.0f)) : 0.0f;
+        if (told < 16 && (rt_frame % 240 == 0 || off > 0.0175f)) {
+            told++;
+            rt_log("VR: frame %d: the guide dot %.2f m along the barrel (the probe's own point %.2f degrees off the "
+                   "barrel's line now: 0.1.17 drew it there)", rt_frame, guide_t, off * 57.29578f);
+        }
+        return true;
+    }
     at = tracking_point(guide_world);
     return true;
 }

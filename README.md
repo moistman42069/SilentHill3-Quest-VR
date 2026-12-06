@@ -8,7 +8,7 @@
 </div>
 <h1 align=center>Silent Hill 3 Quest VR</h1>
 
-<p align=center><b>v0.1.17</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) · unofficial fan port · testers wanted</p>
+<p align=center><b>v0.1.18</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) and PC VR (Windows, OpenXR) · unofficial fan port · testers wanted</p>
 
 Silent Hill 3 in VR on the Quest, standalone, running your own copy of the PC game. Built directly on
 [sh3-nx](https://github.com/cutarev/sh3-nx) by cutarev (the game's x86 code statically recompiled to C, then to ARM64;
@@ -23,7 +23,7 @@ Everyone is credited in [CREDITS.md](CREDITS.md) and [NOTICE](NOTICE).
 > folder or a .zip and checks it.
 
 **Download**: the APK is on the [Releases](https://github.com/moistman42069/SilentHill3-Quest-VR/releases/latest) page,
-with everything you need to install it ([0.1.17's release notes](docs/RELEASE-NOTES-0.1.17.md): a smaller grab area for the chest flashlight (Chest flashlight radius), no game cursor under the VR pointer; [0.1.16's](docs/RELEASE-NOTES-0.1.16.md): a real two-handed pistol grip, the other hand's palm on the grip, its fingers round your main hand's, its thumb along the frame, both elbows in a shooter's stance and staying put on two-handed holds; [0.1.15's](docs/RELEASE-NOTES-0.1.15.md): the other hand gripping the
+with everything you need to install it ([0.1.18's release notes](docs/RELEASE-NOTES-0.1.18.md): doors and items working during and after a fight, magazines from your belt or over your shoulder (Grab magazines anywhere as an option), the steel pipe, katana, maul and beam saber hitting where they touch, the guide dot on the gun's line, and a PC VR version for Windows; [0.1.17's](docs/RELEASE-NOTES-0.1.17.md): a smaller grab area for the chest flashlight (Chest flashlight radius), no game cursor under the VR pointer; [0.1.16's](docs/RELEASE-NOTES-0.1.16.md): a real two-handed pistol grip, the other hand's palm on the grip, its fingers round your main hand's, its thumb along the frame, both elbows in a shooter's stance and staying put on two-handed holds; [0.1.15's](docs/RELEASE-NOTES-0.1.15.md): the other hand gripping the
 weapon, never the air, only Hold weapons anywhere on, her other elbow hanging lower; [0.1.14's](docs/RELEASE-NOTES-0.1.14.md): her free thumb bending as a
 thumb does, the second hand gripping at once, her elbow no longer snapping round; [0.1.13's](docs/RELEASE-NOTES-0.1.13.md): Hold weapons anywhere on to
 start, taking each weapon's two-hand grip within 12 cm of it; [0.1.12's](docs/RELEASE-NOTES-0.1.12.md): her elbow swinging with
@@ -54,10 +54,15 @@ the world, both sticks to recentre; [0.1.4's](docs/RELEASE-NOTES-0.1.4.md): ever
 among them; [0.1.3's](docs/RELEASE-NOTES-0.1.3.md): no screen filters
 or fuzz by default, smooth turning, gentler melee, a softer shadow, no crash on quitting; [0.1.2's](docs/RELEASE-NOTES-0.1.2.md);
 [0.1.0's](docs/RELEASE-NOTES-0.1.0.md), the first release; [0.1.1's](docs/RELEASE-NOTES-0.1.1.md)). In short:
-install SH3QuestVR-0.1.17.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
+install SH3QuestVR-0.1.18.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
 headset, open SH3 Quest VR, CHOOSE THE GAME FOLDER, then PLAY IN VR. Already on an earlier version? The launcher
-offers 0.1.17 itself (Updates). Reports from a headset are very welcome
+offers 0.1.18 itself (Updates). Reports from a headset are very welcome
 (the launcher's "Save a report to Download" holds the game's own logs).
+
+**On a PC VR headset** (new in 0.1.18): download SH3QuestVR-0.1.18-PC.zip from the same page, unpack it, start
+SteamVR (or Virtual Desktop, or Quest Link), run SH3QuestVR.exe and pick your Silent Hill 3 folder once. The release
+notes' [Playing on a PC VR headset](docs/RELEASE-NOTES-0.1.18.md#playing-on-a-pc-vr-headset-windows) and the zip's
+README-PC.txt say the rest.
 
 ## Which copies of Silent Hill 3 work
 
@@ -165,7 +170,8 @@ More in [0.1.7's release notes](docs/RELEASE-NOTES-0.1.7.md#which-copies-of-sile
   regen.sh) writes src/runtime/exe_ref.h (the build's data pages, sections and imports, for the loader) and
   src/recomp/gen/exe_code_data.c (the data in its code section), and the launcher's list comes from
   tools/game_manifest.py.
-- PC test build: tools/build_pc.bat. Quest APK: tools/build_quest.py (NDK 27.2, SDK 34, JDK 17).
+- PC build (the test rig and the PC VR release): tools/build_pc.bat; the PC VR zip: tools/package_pc.py VERSION (from
+  0.1.18), and tools/pcvr_null.ps1 runs it on SteamVR's null driver. Quest APK: tools/build_quest.py (NDK 27.2, SDK 34, JDK 17).
 - The PC test rig: a scripted headset (QUEST_SIM_HEADSET=1, QUEST_SIM_SCRIPT=tools/sim/*.txt) runs the same game code
   and saves pictures. Her arms' automated checks (bone lengths, values, jumps, a settled hand and elbow) are logged
   every 3600 frames (SH3_IK_CHECK=N: every N) and read by `tools/ik_check.py LOG`, a player's log too;

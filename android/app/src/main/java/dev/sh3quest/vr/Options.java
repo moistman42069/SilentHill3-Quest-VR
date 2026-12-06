@@ -237,6 +237,11 @@ class Options {
             + "that part, and within 12 cm of the weapon's two-hand grip takes that grip. Off: it always takes the "
             + "two-hand grip (the support grip, the pump, the handle), set in the VR menu's Two-hand grip spot."),
         sw("physical_melee", "Physical melee", HANDS, true, "Swing the weapon to hit, where it really goes."),
+        // 0.1.18 (issue 4)
+        sw("heavy_swing_animation", "Heavy weapon swing animation", HANDS, false,
+            "Off: the pipe, katana, maul and beam saber hit where and when they touch, at once, swing after swing. On: "
+            + "each real swing also plays Heather's own attack, as before 0.1.18 (she stands still for about a second "
+            + "after it)."),
         choice("swing_needed", "Swing strength needed", HANDS, new String[] {"Light", "Normal", "Hard"}, 1,
             "How hard a real swing must be to hit. Normal: a firm swing; moving the weapon or your arm about never "
             + "attacks. Light: 0.1.7's, a quicker swing is enough. Hard: only a full swing."),
@@ -273,11 +278,19 @@ class Options {
             + "next area as it always does. Off: closing your hand on a door opens it at once."),
         sw("manual_reload", "Manual reload", HANDS, true,
             "Reload with your hands: push the right stick down to drop the magazine, take a new one from the front of "
-            + "your belt and push it in; pull the slide back after an empty gun. Shotgun shells one at a time, then the "
-            + "pump."),
+            + "your belt (or over your shoulder) and push it in; pull the slide back after an empty gun. Shotgun shells "
+            + "one at a time, then the pump."),
+        // 0.1.18 (the owner, after issue 4: the belt and the shoulder by default, anywhere a toggle)
+        sw("mag_shoulder", "Magazines over your shoulder", HANDS, true,
+            "Reach over your other hand's shoulder (the left one; the right one when left-handed) and squeeze the grip "
+            + "for a new magazine, shells or a battery, as at the ammo pouch on your belt."),
+        sw("mag_anywhere", "Grab magazines anywhere", HANDS, false,
+            "With the magazine dropped, squeeze your other hand's grip anywhere off the gun for a new one (or the "
+            + "battery); the ammo pouch on your belt and over your shoulder still work. Not on a door or an item your "
+            + "hand is on."),
         number("ammo_pouch_radius_cm", "Ammo pouch radius", HANDS, 6f, 30f, 1f, "cm", 14f,
-            "How near your hand has to come to the ammo pouch at the front of your belt to take a magazine, shells or "
-            + "a battery."),
+            "How near your hand has to come to the ammo pouch at the front of your belt, or the one over your "
+            + "shoulder, to take a magazine, shells or a battery."),
         sw("hand_sounds", "Hand sounds", HANDS, true,
             "A sound for everything your hands do, heard from where they are: the slide, the pump, a magazine dropped "
             + "or pushed in, holsters, the pouch, the flashlight's pocket, a hand on a wall, a gun knocked on one."),

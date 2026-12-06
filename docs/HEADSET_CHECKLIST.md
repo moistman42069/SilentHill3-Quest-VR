@@ -119,6 +119,20 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
       comes off your chest when your hand is right on it (Chest flashlight radius, 7 cm; larger if it is hard to reach).
 - [ ] 0.1.17 In the inventory, menus and the map: only the VR pointer's beam and dot show, no game cursor under them;
       a pull still picks what the dot is on.
+- [ ] 0.1.18 (issue 4) After a fight, the gun or the pipe still in your hand: that hand opens a door (pull its handle)
+      and takes an item. Fire, then grab a door's handle at once and pull: the door opens once Heather has lowered the
+      gun (sh3.log "asked again", then "used event"). Pull the trigger while it waits: the shot goes and that use is
+      dropped (grab the handle again).
+- [ ] 0.1.18 Magazines: drop the handgun's magazine, reach over your left shoulder (right when left-handed) and squeeze:
+      a magazine (sh3.log "reached over its shoulder"); the belt's pouch as before. Grab magazines anywhere off: a
+      squeeze out at your side takes nothing; on, it takes one there, never on the gun's two-hand grip.
+- [ ] 0.1.18 The steel pipe, katana, maul and beam saber: a swing that touches a monster hits it at once (sh3.log "at
+      contact"), with a whoosh, and Heather is free to swing again right away; no game swing animation holding her.
+      Heavy weapon swing animation on: the game's swing as in 0.1.17.
+- [ ] 0.1.18 The guide dot stays on the gun's line while you sweep the gun quickly left and right.
+- [ ] 0.1.18 PC VR (SteamVR, Virtual Desktop, Quest Link): SH3QuestVR.exe from the PC zip, the game folder picked
+      once; the game in the headset, both controllers, the VR menu; a runtime that is not running: a box says why and
+      the game runs flat.
 - [ ] 0.1.16 Both hands on any two-handed weapon (the handgun, the shotgun, the submachine gun, the flamethrower, the
       pipe, the katana, the maul): both elbows take a shooter's stance, the other one down and out, the main one out
       toward her side, so her forearms come to the weapon from either side, never side by side under it. They stay put

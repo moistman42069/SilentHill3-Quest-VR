@@ -808,7 +808,7 @@ private:
             m_loader = LoadLibraryW(L"openxr_loader.dll");
         }
         if (m_loader == nullptr) {
-            why = "openxr_loader.dll was not found beside quest_vr.dll";
+            why = "openxr_loader.dll was not found beside SH3QuestVR.exe";
             return false;
         }
         xrGetInstanceProcAddr =
@@ -1007,7 +1007,9 @@ private:
         create.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
         create.enabledExtensionNames = extensions.data();
         if (!check(xrCreateInstance(&create, &m_instance), "xrCreateInstance")) {
-            why = m_last_error;
+            // (0.1.18, the PC VR release: said plainly in the box)
+            why = m_last_error + " (the runtime is not running or did not answer: start SteamVR, Virtual Desktop's "
+                                 "Streamer or Quest Link first)";
             return false;
         }
         if (!find_calls(why)) {
@@ -1017,6 +1019,7 @@ private:
         auto properties_fn = proc<PFN_xrGetInstanceProperties>("xrGetInstanceProperties");
         XrInstanceProperties runtime{XR_TYPE_INSTANCE_PROPERTIES};
         if (properties_fn != nullptr && XR_SUCCEEDED(properties_fn(m_instance, &runtime))) {
+            m_runtime_name = runtime.runtimeName;  // (0.1.18: named when no headset comes, find_system)
             info(std::string("[openxr] runtime: ") + runtime.runtimeName + " "
                  + std::to_string(XR_VERSION_MAJOR(runtime.runtimeVersion)) + "."
                  + std::to_string(XR_VERSION_MINOR(runtime.runtimeVersion)) + "."
@@ -1192,10 +1195,37 @@ private:
     bool find_system(std::string& why) {
         XrSystemGetInfo system{XR_TYPE_SYSTEM_GET_INFO};
         system.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
+#if defined(_WIN32)
+        // SH3 Quest VR 0.1.18 (the PC VR release): a PC runtime answers XR_ERROR_FORM_FACTOR_UNAVAILABLE while its
+        // headset is not there yet (Virtual Desktop's before the headset connects, SteamVR's while it starts it);
+        // OpenXR asks an app to try again, so it is asked every half second for 15 s, and if none comes the reason is
+        // said plainly.
+        XrResult got = xrGetSystem(m_instance, &system, &m_system);
+        if (got == XR_ERROR_FORM_FACTOR_UNAVAILABLE) {
+            info("[openxr] the runtime has no headset yet (XR_ERROR_FORM_FACTOR_UNAVAILABLE): asked again for 15 s");
+            for (int i = 0; i < 30 && got == XR_ERROR_FORM_FACTOR_UNAVAILABLE; i++) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                got = xrGetSystem(m_instance, &system, &m_system);
+            }
+            if (got == XR_ERROR_FORM_FACTOR_UNAVAILABLE) {
+                check(got, "xrGetSystem");
+                why = "the OpenXR runtime found no headset in 15 s (" + m_runtime_name
+                      + "): connect the headset (Virtual Desktop: connect it to the Streamer; Quest Link: start Link; "
+                        "SteamVR: the headset shown in SteamVR's window)";
+                return false;
+            }
+            if (XR_SUCCEEDED(got)) info("[openxr] the headset came");
+        }
+        if (!check(got, "xrGetSystem")) {
+            why = m_last_error;
+            return false;
+        }
+#else
         if (!check(xrGetSystem(m_instance, &system, &m_system), "xrGetSystem")) {
             why = m_last_error;
             return false;
         }
+#endif
         XrSystemProperties properties{XR_TYPE_SYSTEM_PROPERTIES};
         XrSystemSpaceWarpPropertiesFB warp{XR_TYPE_SYSTEM_SPACE_WARP_PROPERTIES_FB};
         if (m_space_warp_extension) {
@@ -2874,6 +2904,7 @@ private:
     void (*m_log)(int, const char*);
     XrSettings m_settings;
     std::string m_last_error;
+    std::string m_runtime_name = "the PC's runtime";  // (0.1.18) xrGetInstanceProperties' name, said when no headset comes
 #if defined(__ANDROID__)
     JavaVM* m_vm = nullptr;
     jobject m_activity = nullptr;

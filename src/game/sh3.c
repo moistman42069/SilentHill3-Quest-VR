@@ -2388,7 +2388,9 @@ void sub_004ACE10(void) {
     uint32_t src = ARG(0), slot_at = g_esp + 4;
     uint32_t p = sh3vr_active() && !vr_injecting && src ? vr_player() : 0;
     uint16_t kind = p ? MEM16(src) : 0;
-    if (p && MEM32(src + 4) == p && (kind == 2 || kind == 3)) {
+    /* 0.1.18: not her stomp's (A by a monster that is down, her action 45): its volume is the game's own, and its attack
+     * (kind 3, attack 80 on the rig, with the handgun drawn) would be learned as the weapon's in her hand */
+    if (p && MEM32(src + 4) == p && (kind == 2 || kind == 3) && !her_stomp()) {
         Sh3VrHit hit;
         memset(&hit, 0, sizeof hit);
         hit.kind = kind;

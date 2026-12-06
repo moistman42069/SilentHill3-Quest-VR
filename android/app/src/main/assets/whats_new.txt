@@ -1,3 +1,18 @@
+0.1.18:
+
+- New magazines from your belt or over your shoulder: reach over your other hand's shoulder (the left one; the right
+  one when left-handed) and squeeze the grip, as at the ammo pouch at the front of your belt. Magazines over your
+  shoulder (on) and Grab magazines anywhere (off: on, your other hand squeezing anywhere off the gun takes one) are in
+  Hands and weapons.
+- Doors and items work after a fight: the hand holding your weapon can open a door or take an item too, and a use the
+  game was too busy to take right after a shot or a swing is asked again for up to 2 seconds (it was lost).
+- The steel pipe, katana, maul and beam saber hit when they touch a monster, with the game's own damage for that
+  weapon, and no longer play the game's slow swing that held you still for over a second. Heavy weapon swing animation
+  (Hands and weapons, off) brings that back.
+- The red guide dot stays on the gun's line: it trailed a moving gun by a frame or two.
+- A PC VR version for Windows (SteamVR, Virtual Desktop, Quest Link and other OpenXR runtimes): the -PC.zip on the
+  release page.
+
 0.1.17:
 
 - The chest flashlight takes less room: your hand has to come within 7 cm of it to take it (it was 13 cm), so a

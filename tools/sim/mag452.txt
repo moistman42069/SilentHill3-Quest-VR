@@ -1,0 +1,67 @@
+# SH3 Quest VR, the PC rig (0.1.18, issue 4: "Grabbing a fresh mag is difficult ... the ability to grab anywhere after
+# ejecting a mag"; "Aiming isn't accurate, the dot does not line up with the gun"), about 2 minutes. Run with
+# QUEST_SIM_HEADSET=1 QUEST_SIM_ALIGN=7312 QUEST_SIM_GRIP_TILT=60 SH3_KEYS="22:Return,25:Return,28:Return,31:Return,34:Return"
+# SH3_GIVE="10:0,15:20" SH3_EQUIP=1 (the handgun empty, 20 in reserve).
+# The release, then the left hand closed out to her left, 45 cm from the gun and away from the pouch: "Grab magazines
+# anywhere" takes the new magazine there (sh3.log "took the new magazine where it closed"); seated, the slide worked,
+# shots. Then the release again and the left hand closed on the gun's two-hand grip: no magazine, the grip (sh3.log
+# "took handgun's second grip"); let go, the pouch: the magazine from the pouch as before. Then the gun swung 30 degrees
+# left and back while the dot is shown (sh3.log "the guide dot ... along the barrel": the probe's point off the barrel's
+# line as the gun moves; the dot drawn on the line).
+7400 shot r07400-empty
+7480 right_y -1
+7490 right_y 0
+7500 lh_x -0.250
+7500 lh_y 0.150
+7500 lh_z 0.000
+7510 left_grip 1
+7516 shot r07516-taken-anywhere
+7530 lh_x 0
+7530 lh_y 0
+7530 lh_z 0
+7530 lh_at_reload 1
+7540 shot r07540-lined-up
+7550 lh_at_reload 2
+7570 left_grip 0
+7580 lh_at_reload 3
+7590 left_grip 1
+7600 lh_z 0.045
+7620 left_grip 0
+7630 lh_at_reload 0
+7630 lh_z 0
+7640 right_trigger 1
+7700 right_trigger 0
+7720 right_y -1
+7730 right_y 0
+7740 lh_at_second 1
+7750 left_grip 1
+7760 shot r07760-second-grip-no-magazine
+7780 left_grip 0
+7790 lh_at_second 0
+7800 lh_x 0.10
+7800 lh_y -0.277
+7800 lh_z 0.24
+7810 left_grip 1
+7820 shot r07820-from-the-pouch
+7830 lh_x 0
+7830 lh_y 0
+7830 lh_z 0
+7830 lh_at_reload 1
+7850 lh_at_reload 2
+7870 left_grip 0
+7880 lh_at_reload 0
+7900 right_trigger 1
+7905 hand_yaw 6
+7910 hand_yaw 12
+7915 hand_yaw 18
+7920 hand_yaw 24
+7925 hand_yaw 30
+7926 shot r07926-swung-left
+7930 hand_yaw 24
+7935 hand_yaw 18
+7940 hand_yaw 12
+7945 hand_yaw 6
+7950 hand_yaw 0
+7951 shot r07951-back
+7960 right_trigger 0
+8000 quit 0
