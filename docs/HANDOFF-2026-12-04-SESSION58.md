@@ -373,7 +373,8 @@ nothing") rebuilt its record from its transcript and its files. Its own notes: C
   contact, the dog dead), vr1986 door452 (the gun hand's door after a shot: 11 asks, then used), vr1987 mag454 (the
   shoulder, nothing out at the side, the belt), vr1988 inventory_click and vr1989 flashlight (as vr1972/vr1973),
   vr1990 pics383 (against vr1974: ik_check passes, picsum.awk the same 80 past range, wrists within 1 point). The
-  checks script: C:/SH3Quest/checks1985.sh. Runs 1991 on are free.
+  checks script: C:/SH3Quest/checks1985.sh. Runs 1991 on are free. Pictures: vr1985-vr1990's were deleted after
+  reading (their logs kept); 0.1.17's vr1966-vr1974 stay the baseline (vr1990 matched vr1974 within 1 point).
 - PC VR: SteamVR's null driver (C:/SH3Quest/pcvr/n1-n4: the session, both eyes, the opening movie, the title, 3D play,
   frame times), VDXR with no headset (pcvr/vd1: the box, flat), the release zip's own exe (pcvr/zip0118play2,
   -Keys "210:Return,...,226:Return" for the title after the 192 s movie: a new game, first person; about 80 frames a
