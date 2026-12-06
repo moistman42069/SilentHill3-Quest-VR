@@ -115,6 +115,10 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
       hand's palm on the grip's free side, its fingers wrapped round the front of the main hand's fingers, its thumb
       forward along the frame, resting on it; no finger curled into a fist on the air, none standing open. Look from
       above, from the side and with the gun raised to your eyes. Left-handed: the same, mirrored.
+- [ ] 0.1.17 Holding the gun in both hands near your chest takes the gun, never the flashlight; the flashlight still
+      comes off your chest when your hand is right on it (Chest flashlight radius, 7 cm; larger if it is hard to reach).
+- [ ] 0.1.17 In the inventory, menus and the map: only the VR pointer's beam and dot show, no game cursor under them;
+      a pull still picks what the dot is on.
 - [ ] 0.1.16 Both hands on any two-handed weapon (the handgun, the shotgun, the submachine gun, the flamethrower, the
       pipe, the katana, the maul): both elbows take a shooter's stance, the other one down and out, the main one out
       toward her side, so her forearms come to the weapon from either side, never side by side under it. They stay put

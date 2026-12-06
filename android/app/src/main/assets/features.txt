@@ -13,7 +13,7 @@ Your head in a wall darkens the view; held there 2 seconds, the view goes back t
 
 Weapons
 Grip at your right hip for your gun, over your right shoulder for your melee weapon ("Gun on the hip, melee on the
-shoulder" off swaps them); let go there to put it back. "Weapon holster radius" and "Ammo pouch radius" set how near
+shoulder" off swaps them); let go there to put it back. "Weapon holster radius", "Ammo pouch radius" and "Chest flashlight radius" set how near
 your hand must come. Supplies
 are in the pouch at your belt, the flashlight in your chest pocket. Swing to hit; hold a weapon or your forearm up
 between you and a monster to block. Reload by hand: right stick down drops the magazine, take a new one from the front

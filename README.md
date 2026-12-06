@@ -8,7 +8,7 @@
 </div>
 <h1 align=center>Silent Hill 3 Quest VR</h1>
 
-<p align=center><b>v0.1.16</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) · unofficial fan port · testers wanted</p>
+<p align=center><b>v0.1.17</b> · standalone Meta Quest 3 (Quest 2, Pro, 3S too) · unofficial fan port · testers wanted</p>
 
 Silent Hill 3 in VR on the Quest, standalone, running your own copy of the PC game. Built directly on
 [sh3-nx](https://github.com/cutarev/sh3-nx) by cutarev (the game's x86 code statically recompiled to C, then to ARM64;
@@ -23,7 +23,7 @@ Everyone is credited in [CREDITS.md](CREDITS.md) and [NOTICE](NOTICE).
 > folder or a .zip and checks it.
 
 **Download**: the APK is on the [Releases](https://github.com/moistman42069/SilentHill3-Quest-VR/releases/latest) page,
-with everything you need to install it ([0.1.16's release notes](docs/RELEASE-NOTES-0.1.16.md): a real two-handed pistol grip, the other hand's palm on the grip, its fingers round your main hand's, its thumb along the frame, both elbows in a shooter's stance and staying put on two-handed holds; [0.1.15's](docs/RELEASE-NOTES-0.1.15.md): the other hand gripping the
+with everything you need to install it ([0.1.17's release notes](docs/RELEASE-NOTES-0.1.17.md): a smaller grab area for the chest flashlight (Chest flashlight radius), no game cursor under the VR pointer; [0.1.16's](docs/RELEASE-NOTES-0.1.16.md): a real two-handed pistol grip, the other hand's palm on the grip, its fingers round your main hand's, its thumb along the frame, both elbows in a shooter's stance and staying put on two-handed holds; [0.1.15's](docs/RELEASE-NOTES-0.1.15.md): the other hand gripping the
 weapon, never the air, only Hold weapons anywhere on, her other elbow hanging lower; [0.1.14's](docs/RELEASE-NOTES-0.1.14.md): her free thumb bending as a
 thumb does, the second hand gripping at once, her elbow no longer snapping round; [0.1.13's](docs/RELEASE-NOTES-0.1.13.md): Hold weapons anywhere on to
 start, taking each weapon's two-hand grip within 12 cm of it; [0.1.12's](docs/RELEASE-NOTES-0.1.12.md): her elbow swinging with
@@ -54,9 +54,9 @@ the world, both sticks to recentre; [0.1.4's](docs/RELEASE-NOTES-0.1.4.md): ever
 among them; [0.1.3's](docs/RELEASE-NOTES-0.1.3.md): no screen filters
 or fuzz by default, smooth turning, gentler melee, a softer shadow, no crash on quitting; [0.1.2's](docs/RELEASE-NOTES-0.1.2.md);
 [0.1.0's](docs/RELEASE-NOTES-0.1.0.md), the first release; [0.1.1's](docs/RELEASE-NOTES-0.1.1.md)). In short:
-install SH3QuestVR-0.1.16.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
+install SH3QuestVR-0.1.17.apk (developer mode, SideQuest or adb), copy your game folder or a .zip of it to the
 headset, open SH3 Quest VR, CHOOSE THE GAME FOLDER, then PLAY IN VR. Already on an earlier version? The launcher
-offers 0.1.16 itself (Updates). Reports from a headset are very welcome
+offers 0.1.17 itself (Updates). Reports from a headset are very welcome
 (the launcher's "Save a report to Download" holds the game's own logs).
 
 ## Which copies of Silent Hill 3 work
@@ -156,8 +156,10 @@ More in [0.1.7's release notes](docs/RELEASE-NOTES-0.1.7.md#which-copies-of-sile
 
 ## For developers
 
+- **The base for the other Silent Hill ports** (tag `port-base`): [docs/PORTING-BASE.md](docs/PORTING-BASE.md), what carries
+  over as it is, what is this game's own, and the values tuned to be right.
 - The whole first release: [docs/LIST-0.1.0.md](docs/LIST-0.1.0.md). The game's addresses: [docs/GAME_FACTS.md](docs/GAME_FACTS.md).
-  The latest handoff: docs/HANDOFF-2026-11-29-SESSION46.md.
+  The latest handoff: docs/HANDOFF-2026-12-04-SESSION58.md.
 - Recompile: `PY=<venv python> sh tools/regen.sh` (Git Bash; `--recomp-only` after changing src/game/sh3.c).
   It needs the unprotected exe (the SHA-1 above) in game/: the code is recompiled from it. tools/exe_ref.py (run by
   regen.sh) writes src/runtime/exe_ref.h (the build's data pages, sections and imports, for the loader) and

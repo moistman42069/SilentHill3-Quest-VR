@@ -1,3 +1,9 @@
+0.1.17:
+
+- The chest flashlight takes less room: your hand has to come within 7 cm of it to take it (it was 13 cm), so a
+  hand on your gun near your chest takes the gun. Chest flashlight radius (Hands and weapons) makes it larger.
+- The game's own mouse cursor is no longer drawn under your VR pointer; the beam and dot show where you point.
+
 0.1.16:
 
 - A real two-handed pistol grip. Your other hand on the handgun holds it as a shooter does: its palm on the grip's

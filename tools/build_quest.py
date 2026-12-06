@@ -57,7 +57,7 @@ def check_sources() -> None:
                     "sub_004D44E0_gen", "sub_005A5E40_gen", "sub_0060DA50_gen",
                     "sub_006483A7_gen", "sub_00648639_gen", "sub_00648432_gen", "sub_00648491_gen",
                     "sub_0064856F_gen", "sub_0049FAC0_gen", "sub_0041E200_gen", "sub_0041FF80_gen",
-                    "sub_0043A0F0_gen"):
+                    "sub_0043A0F0_gen", "sub_004DD300_gen"):
         if wrapped not in gen.read_text(encoding="utf8", errors="replace"):
             sys.exit(f"src/recomp/gen lacks {wrapped}: run tools/regen.sh --recomp-only after changing sh3.c")
     # 0.1.6 (vr286): a wrapper is reached by calls by address (RECOMP_ICALL_SAFE) only through recomp_lookup_manual;

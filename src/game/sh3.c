@@ -67,6 +67,27 @@ void sub_0043ABC0(void) {
     if (MEM8(0x81FAB5)) ST0 = (float)(ST0 / ws_fov());
 }
 
+/* 0.1.17 (owner 267: "make it so the native game pointer or cursor is invisible, but our VR pointer stays and still
+ * works"): the game's mouse cursor (0x4DD300, reached from 0x600BF0 while its shown flag 0x070E6418 is set,
+ * docs/GAME_FACTS.md) is not drawn while VR's pointer is on a screen. sh3.c keeps that flag set for the pointer so the
+ * game's click zones still answer (0x601A40's gate); only the drawing is left out. The cursor a screen moves with the
+ * stick (0x4DCE20) stays. A cdecl call with no arguments: its ret is all that is kept. */
+static int vr_pointer_on_screen;
+extern void sub_004DD300_gen(void);
+void sub_004DD300(void) {
+    const int out = sh3vr_active() && vr_pointer_on_screen;
+    static int told = -1;
+    if (out != told) {
+        told = out;
+        rt_log("the game's mouse cursor: frame %d: %s", rt_frame, out ? "not drawn (VR's pointer on the screen)" : "drawn");
+    }
+    if (out) {
+        g_esp += 4;  /* ret */
+        return;
+    }
+    sub_004DD300_gen();
+}
+
 /* ---- SH3 Quest VR: the camera (docs/GAME_FACTS.md, Camera) ----
  * 0x4162A0 SetViewMatrix(const float m[16]) is the one way into the camera block's view: called from 0x43AD30 (the
  * return address 0x43AD3B) with the frame camera's view, the head's view is given in its place, so the whole frame
@@ -3107,6 +3128,7 @@ void sh3_vr_frame(void) {
         int ml, mr;
         static int was_on, logged_n = -1, logged_sum, pulls_logged, was_left;
         const int on = sh3vr_mouse(&mx, &my, &ml, &mr);
+        vr_pointer_on_screen = on;  /* 0.1.17: the game's own cursor not drawn under it (sub_004DD300) */
         if (on) {
             MEM8(0x70E6418) = 1;
             MEM32(0x70E6414) = 0xFFFFFFF0u;
@@ -3795,6 +3817,7 @@ recomp_func_t recomp_lookup_manual(uint32_t va) {
     case 0x0060DA50u: return sub_0060DA50;  /* 0.1.5: the game's step from the real frame time */
     case 0x0041E200u: return sub_0041E200;  /* 0.1.5: the depth of field left out in VR */
     case 0x0041FF80u: return sub_0041FF80;  /* 0.1.5: the shaking double picture left out in VR */
+    case 0x004DD300u: return sub_004DD300;  /* 0.1.17: the game's mouse cursor not drawn under VR's pointer */
     case 0x0049FAC0u: return sub_0049FAC0;  /* 0.1.5: the lamps' test from the frame camera in VR, no read back */
     case 0x0043A0F0u: return sub_0043A0F0;  /* 0.1.6: the models' culling tested again from the head (0x454670 calls it
                                              * by address: without this line the wrapper is never reached, vr286) */

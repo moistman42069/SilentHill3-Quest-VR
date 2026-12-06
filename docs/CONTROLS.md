@@ -59,7 +59,7 @@ released A stomps; both views; docs/GAME_FACTS.md.
 | Reload ("Manual reload", on) | Right stick down drops the magazine (the stun gun's battery). Off hand to the ammo pouch (the front of the belt, off-hand side; "Ammo pouch radius", 14 cm from 0.1.6), grip: a new one; line it up under the grip and push it up until it seats (handgun, stun gun; the submachine gun takes its magazine up through its grip too). Shotgun: a shell from the pouch pushed into the loading port under the gun, one at a time. A new magazine can be taken before the old one is dropped |
 | Cock (after loading an empty gun) | Handgun: off hand grips the top of the slide, pulls it all the way back and lets go. Submachine gun: the cocking knob on top at the back, the same. Shotgun: off hand on the pump, back and forward. The slide, knob and pump move with the hand; an empty handgun's slide stays back and it cycles on each shot. Until then the trigger only clicks |
 | "Manual reload" off, or a controller lost | The game reloads as it always did (by itself when the gun is empty, or from the inventory) |
-| Flashlight on / off       | Either hand to the chest pocket, grip                                    |
+| Flashlight on / off       | Either hand to the chest pocket, grip ("Chest flashlight radius", 7 cm)  |
 | Pick up, open             | Reach towards it and grip (the game's action under the hand)             |
 
 ## Menus, the map, memos, puzzles (any screen the game shows)

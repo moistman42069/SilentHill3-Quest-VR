@@ -147,6 +147,8 @@ struct Options {
                                  // main-hand shoulder; off: as 0.1.0-0.1.5 (the gun over the shoulder, melee at the hip)
     float holster_radius_cm = 18.0f;     // 0.1.6 (owner 122): how near the hand must come to a weapon holster
     float ammo_pouch_radius_cm = 14.0f;  // 0.1.6 (owner 122: "a bit larger"): the ammo pouch's (it was 10 cm)
+    float chest_light_radius_cm = 7.0f;  // 0.1.17 (owner 267: "make that ... lamp grip or grab area on the chest
+                                         // smaller ... add an area to expand its radius"): it was 13 cm
     bool holster_pouch = true;   // supplies
     int flashlight = 0;          // the chest flashlight aims: 0 where the eyes look, 1 where she faces (the game's)
     bool chest_light_touch = true;

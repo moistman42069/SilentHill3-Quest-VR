@@ -1688,6 +1688,7 @@ float holster_radius(int h) {
     case kGunHolster:
     case kMeleeHolster: return std::clamp(opt.holster_radius_cm, 5.0f, 40.0f) * 0.01f;
     case kAmmo: return std::clamp(opt.ammo_pouch_radius_cm, 5.0f, 40.0f) * 0.01f;
+    case kLightPocket: return std::clamp(opt.chest_light_radius_cm, 4.0f, 20.0f) * 0.01f;  // 0.1.17: 7 cm (was 13)
     default: return 0.13f;
     }
 }
@@ -4308,7 +4309,8 @@ void update_holsters() {
                     light_trigger_down = (h == kLeft ? fi.controls.left_trigger : fi.controls.right_trigger) > 0.6f;
                     hand_sound(kSoundLightPocket, world_point(s.grip.position), 1);
                     buzz(h, 0.4f, 0.04f);
-                    rt_log("VR: the flashlight taken off her chest by the %s hand", h == kLeft ? "left" : "right");
+                    rt_log("VR: the flashlight taken off her chest by the %s hand (%.1f cm from the pocket, within %.0f)",
+                           h == kLeft ? "left" : "right", best * 100.0f, holster_radius(kLightPocket) * 100.0f);
                 } else {
                     light_frames = 4;  // a hand holding a weapon: the flashlight on or off where it is
                     buzz(h, 0.3f, 0.03f);

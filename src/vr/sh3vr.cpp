@@ -148,6 +148,7 @@ const OptionRow kRows[] = {
     SW(holster_pouch, "Belt pouch (supplies)", "Hands and weapons", false),
     CH(flashlight, "Chest flashlight aims", "Hands and weapons", kFlashlight, false),
     SW(chest_light_touch, "Take the flashlight from your chest", "Hands and weapons", false),
+    NU(chest_light_radius_cm, "Chest flashlight radius", "Hands and weapons", 4.0f, 20.0f, 1.0f, "cm", false),  // 0.1.17
     SW(finger_bending, "Fingers stop on surfaces", "Hands and weapons", false),
     SW(ghost_hands, "Ghost hands in walls", "Hands and weapons", false),
     SW(grabbing, "Grab with the hand", "Hands and weapons", false),
@@ -199,6 +200,7 @@ void clamp_options() {
     opt.dark_edges = std::clamp(opt.dark_edges, 0.0f, 100.0f);
     opt.holster_radius_cm = std::clamp(opt.holster_radius_cm, 10.0f, 30.0f);
     opt.ammo_pouch_radius_cm = std::clamp(opt.ammo_pouch_radius_cm, 6.0f, 30.0f);
+    opt.chest_light_radius_cm = std::clamp(opt.chest_light_radius_cm, 4.0f, 20.0f);
     opt.melee_damage_pct = std::clamp(opt.melee_damage_pct, 50.0f, 400.0f);
     opt.grip_spot = std::clamp(opt.grip_spot, 0, 3);
     opt.swing_needed = std::clamp(opt.swing_needed, 0, 2);

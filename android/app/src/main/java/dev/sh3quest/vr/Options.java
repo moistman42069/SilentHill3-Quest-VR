@@ -259,6 +259,9 @@ class Options {
         sw("holster_pouch", "Belt pouch (supplies)", HANDS, true, "Grip at the belt for the health drinks."),
         choice("flashlight", "Chest flashlight aims", HANDS, new String[] {"Where you look", "Where Heather faces (the game's)"}, 0, "On her chest the beam goes where you look; take it in a hand to point it yourself."),
         sw("chest_light_touch", "Take the flashlight from your chest", HANDS, true, "Grip at the chest pocket to hold the flashlight; let go and it goes back on your chest. The trigger of the hand holding it switches it."),
+        number("chest_light_radius_cm", "Chest flashlight radius", HANDS, 4f, 20f, 1f, "cm", 7f,
+            "How near your hand has to come to the flashlight on your chest to take it. Small, so a hand on your gun "
+            + "near your chest does not take it by mistake; raise it if the flashlight is hard to reach."),
         sw("finger_bending", "Fingers stop on surfaces", HANDS, true, "Fingers bend against walls and objects."),
         sw("ghost_hands", "Ghost hands in walls", HANDS, false,
             "A hand pushed into a wall always stays at the wall; on, a faint one also shows where yours is."),
