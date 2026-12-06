@@ -284,11 +284,53 @@ nothing") rebuilt its record from its transcript and its files. Its own notes: C
   ALL CHECKS PASS. Release commit 061b6ba, tag v0.1.15, gh release (releases/latest; asset digest and a fresh download
   match), the APK copied to C:/SH3Quest.
 
+## Session 65 (2026-12-05/06; owner 262 with a 0.1.15 video and logs: the second hand "needs to be on the fucking gun.
+## Every single finger curling around the gun properly", "give me an image of the pistol" before the APK; owners 263-266:
+## the pictures looked bad, "the game already comes with direct built-in poses", "make sure elbows look proper and dont
+## bend stupidly with tw hnd gripz", "why tf are the elbows so close together in that pistol image", "theres gotta be
+## other vr games with examples fr arm/elbow positions fr tw handin vr"; "holy shit hurry up ... just make sure it works")
+
+- Build 429 (AUDIT row 241): the handgun's other hand has its own pose (sh3vr_combat.cpp second_anchors: palm on the
+  grip's free side, index knuckle 64 -5 9, turn 0, tilt 5; support_curls 0.65 0.68 0.71 0.74, nothing closing them by
+  contact; sh3vr_body.cpp support_thumb -10 -10 0, 5 0, 5: along the frame), mirrored for a left-handed player. Sweeps
+  vr1830-vr1842 chose it (palm 4 mm in the grip at most, thumb 0.5 mm off the frame).
+- Build 430 (row 242): Hold weapons anywhere's part hold only where her palm comes within 1.5 cm of the part
+  (surface_hold_at); the owner's take behind the slide (6 cm off the gun) now takes nothing, the hand open (vr1847,
+  vr1888 slide65b).
+- Builds 431-450 (row 242, sh3vr_ik.cpp), the two-handed elbows, a shooter's stance (power isosceles: support elbow
+  down, shooting elbow out):
+  - the other arm's elbow hangs 39 degrees from straight down toward the outside (kTwoHangOut 0.8) round the
+    shoulder-hand line after the wrist's limit, with its hand's take; farther out only for the eyes/trunk;
+  - the main arm is weighed by the wrist's limit from that hang's place measured round from straight down
+    (two_abs_last, two_ref_start, eased over about a quarter of a second), so VRArmIK's flips never move it; on a
+    two-handed hold its within-range strain weighs a twentieth, so it goes out until the wrist nears its edge (the
+    handgun 36 degrees in, was 54); past range the swing from that place weighs whole for 0.4 s, a tenth from 0.9 s
+    (two_hold_t);
+  - on a two-handed hold (two_keep) it goes on from last frame's place: downhill in 3-degree steps (30 a frame at
+    most), a jump to a within-range place within 30 degrees, and past range over 0.4 s a 3-degree-a-frame glide to a
+    within-range or 0.15-lighter place (two_past_t).
+  - Dropped builds and why: AUDIT row 242.
+- Rig tools (C:/SH3Quest/rigtools/s65): motion65.sh/motion65.txt (handgun and shotgun swung in both hands), whole65b
+  and whole65bl (two-hand holds from outside before the rig's weapon switch), slide65b, elbowsum.awk (`-v lim=118`:
+  hands-still drift), elbowjump.awk (per-frame elbow moves). The whole views hide her upper arms: judge the elbow by the
+  forearm's line and the logs' "VRArmIK's elbow: N deg round from straight down toward the outside" (the final place).
+  The 22 cm right-elbow move at the shotgun's take in motion65 is the rig pulling the gun back 20 cm (the left
+  controller past reach), not the elbow code.
+- Known for now (release notes): the other wrist past its range on every two-handed hold (right-handed better than
+  0.1.15 on six of eight; the pipe and the maul a few % worse); the shotgun's main wrist past, as in 0.1.15. The main
+  elbow on the two-handed melee weapons and the flamethrower sits out near level at her side where its wrist stays
+  within range, as in 0.1.15.
+- 0.1.16 published 2026-12-06: main 56af964, tag v0.1.16, SH3QuestVR-0.1.16.apk 9,854,334 bytes, SHA-256
+  ecb32c887d2e5372cd7b837c0c60fceae73b9be15ac052ffcb073b1a80f677a9 (GitHub's digest and a fresh download matching, the
+  release key's certificate 38811d96...); copied to C:/SH3Quest/SH3QuestVR-0.1.16.apk. Release set (baseline): vr1966-vr1971
+  on build 450 (checks1966.sh). The pistol picture sent: C:/SH3Quest/pictures-0116/handgun-two-hand-0.1.16.png.
+
 ## Next, in order
 
 (Session 58's steps 1-2 done in session 59, builds 407-413; step 3's docs drafted.)
 Session 62: 0.1.12 and 0.1.13 published (above); issues 1-3 left open (owner).
-Session 63: 0.1.14 published (above). Session 64: 0.1.15 published (above). Next: players' reports on 0.1.15 (the
+Session 63: 0.1.14 published (above). Session 64: 0.1.15 published (above). Session 65: 0.1.16 published (above). Next:
+players' reports on 0.1.16 (the support hand's pistol grip; the elbows' stance), then on 0.1.15 (the
 other hand on the gun, never the air; the other elbow lower; Two-hand grip spot reading As saved after updating).
 
 1. Read the release set on build 416 whole (release416.sh: checks1683.sh A-D 1683-1719, checks1720.sh, checks1721.sh
