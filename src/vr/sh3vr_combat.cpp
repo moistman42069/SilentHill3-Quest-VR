@@ -1111,7 +1111,12 @@ Vec3 frame_dir(const WeaponFrame& f, Vec3 model) { return normalized(rotate(f.tu
 Vec3 second_offset(const WeaponFrame& f);
 // 0.1.8: moved by its fitted place (second_fit; the fit search's candidates by `trial`).
 Vec3 anchor_second_point(const WeaponFrame& f, Vec3 model);  // (session 58: below, with the anchors)
+struct GripAnchor;
+const GripAnchor* second_anchor_of(int p);                                   // (session 65: below, with the anchors)
+Vec3 second_anchor_point(const WeaponFrame& f, const GripAnchor& a);
 Vec3 second_natural(const WeaponFrame& f, const GripPlace* trial = nullptr) {
+    // (session 65: the handgun's other hand on its own anchor, wrapped over her main hand's fingers)
+    if (const GripAnchor* sa = second_anchor_of(f.profile)) return second_anchor_point(f, *sa);
     const NativeGrip* ng = native_of(f.profile, kLeft);
     const Vec3 nudge = second_nudge(f.profile);
     // (0.1.8: her finger hand on the second grip takes the hold's point and its fitted place, every time: the game's own
@@ -1851,31 +1856,67 @@ GripAnchor anchors[kProfiles] = {
     {false, {}, 0.0f},                           // beam saber
     {true, {56.8f, 6.0f, -0.4f}, -26.0f, 20.0f},  // flamethrower (its pistol grip behind the tank; vr1516 c7)
 };
+// Session 65 (owner 262, 2026-12-05, 0.1.15's headset video: the handgun's other hand beside its grip, palm up under it
+// or in front of the trigger guard, its fingers curled into its own palm in the air, "every single finger curling around
+// the gun properly", with pictures of two-hand pistol grips at its end): that hand kept build 392's fitted place, made
+// round her main fist at 392's place and only carried with it to the anchor (anchor_second_follow). The two-hand pistol
+// grip the references show (the thumbs-forward grip, as VR games pose a support hand): the other hand's palm on the
+// grip's side her main hand's fingertips cover, facing the grip, its knuckles upright at the grip's front corner; its
+// fingers wrapped over her main hand's fingers round the front strap; its thumb forward along the frame. So that hand has
+// its own anchor, laid as the main hand's is: the anchor of a right hand on the weapon's right side, mirrored across the
+// weapon's middle onto the left (second_anchor_pose; a left-handed player's right hand takes it as it is), with authored
+// finger curls and an authored thumb (support_curls, sh3vr_body.cpp support_thumb). The rig's runs (vr1830-vr1841, her
+// hand's points in the model logged): a turn above 0 swung her wrist in behind the grip and her palm 13-19 mm into it
+// (vr1832-1834); below 0 her palm faced up and back, the hand reaching for the gun (vr1837); turned 0 and tilted 5 with
+// the index knuckle at 64 -5 (9 out: 1.8 cm left of the grip's left panel), her palm on the grip (4 mm at the most in
+// it), her fingertips round the front of her main hand's fingers, her thumb forward along the frame's side (vr1841 s1).
+// Only the handgun: the other guns' other hands hold their own grips (the pump, the submachine gun's and flamethrower's
+// fronts).
+GripAnchor second_anchors[kProfiles] = {
+    {true, {64.0f, -5.0f, 9.0f}, 0.0f, 5.0f},  // handgun (session 65: vr1841 s1)
+    {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f},
+    {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f},
+};
 // Testing (the rig): SH3_ANCHOR_OFF=1 the fitted places (build 392's); SH3_ANCHOR="p:x,y,z,turn[,tilt][@frame];..." sets
-// profile p's anchor from that frame on (logged), as SH3_PLACE sets a place.
+// profile p's anchor from that frame on (logged), as SH3_PLACE sets a place; SH3_ANCHOR2 the same for the other hand's
+// (session 65).
 bool anchors_off() {
     static const bool v = std::getenv("SH3_ANCHOR_OFF") && std::atoi(std::getenv("SH3_ANCHOR_OFF")) == 1;
     return v;
 }
 int anchor_set_frame = -1;  // the frame an SH3_ANCHOR entry last took effect (anchor_check reads the hand again)
-void anchor_env_frame() {
+struct AnchorEnv {
     struct At {
         int p, frame;
         Vec3 c;
         float turn, tilt;
         bool done;
     };
-    static At list[24];
-    static int n = -1;
+    At list[24];
+    int n = -1;
+};
+void anchor_env_read(AnchorEnv& env, const char* var, GripAnchor* table, int* set_frame);
+void anchor_env_frame() {
+    static AnchorEnv env;
+    anchor_env_read(env, "SH3_ANCHOR", anchors, &anchor_set_frame);
+}
+void second_anchor_env_frame() {
+    static AnchorEnv env;
+    anchor_env_read(env, "SH3_ANCHOR2", second_anchors, nullptr);
+}
+void anchor_env_read(AnchorEnv& env, const char* var, GripAnchor* table, int* set_frame) {
+    using At = AnchorEnv::At;
+    At* const list = env.list;
+    int& n = env.n;
     if (n < 0) {
         n = 0;
-        const char* v = std::getenv("SH3_ANCHOR");
+        const char* v = std::getenv(var);
         while (v && *v && n < 24) {
             At& e = list[n];
             e = At{-1, -1, {}, 0.0f, 0.0f, false};
             int used = 0;
             if (std::sscanf(v, "%d:%f,%f,%f,%f%n", &e.p, &e.c.x, &e.c.y, &e.c.z, &e.turn, &used) != 5 || used <= 0) {
-                rt_log("VR: SH3_ANCHOR: \"%s\" not read (p:x,y,z,turn[,tilt][@frame])", v);
+                rt_log("VR: %s: \"%s\" not read (p:x,y,z,turn[,tilt][@frame])", var, v);
                 break;
             }
             v += used;
@@ -1895,10 +1936,10 @@ void anchor_env_frame() {
         At& e = list[i];
         if (e.done || rt_frame < e.frame || e.p < 0 || e.p >= kProfiles) continue;
         e.done = true;
-        anchors[e.p] = GripAnchor{true, e.c, e.turn, e.tilt};
-        anchor_set_frame = rt_frame;
-        rt_log("VR: frame %d: SH3_ANCHOR: %s's anchor %.1f %.1f %.1f, turned %.0f, tilted %.0f", rt_frame,
-               kWeapons[e.p].name, e.c.x, e.c.y, e.c.z, e.turn, e.tilt);
+        table[e.p] = GripAnchor{true, e.c, e.turn, e.tilt};
+        if (set_frame) *set_frame = rt_frame;
+        rt_log("VR: frame %d: %s: %s's %s %.1f %.1f %.1f, turned %.0f, tilted %.0f", rt_frame, var,
+               kWeapons[e.p].name, set_frame ? "anchor" : "other hand's anchor", e.c.x, e.c.y, e.c.z, e.turn, e.tilt);
     }
 }
 // Profile p's anchor, or null (a fist hold, or none, or the rig's SH3_ANCHOR_OFF).
@@ -1961,6 +2002,42 @@ bool anchor_hand_pose(const WeaponFrame& f, Pose& out) {
     out = f.mirror ? mirrored_pose(f, r) : r;
     return true;
 }
+// Profile p's other hand's anchor (session 65), or null: none, or her main hand not on its own anchor.
+const GripAnchor* second_anchor_of(int p) {
+    second_anchor_env_frame();
+    if (!anchor_of(p) || !kHolds[p].second || !second_anchors[p].on) return nullptr;
+    return &second_anchors[p];
+}
+// A point (model units) on the weapon's other side, across its middle as mirrored_pose mirrors.
+Vec3 across_middle(const WeaponFrame& f, Vec3 p) { return p - f.right * (2.0f * dot(p - f.hold->palm, f.right)); }
+// The other hand's grip point on its anchor (model units): the right hand's there mirrored onto the left, a left-handed
+// player's right hand's as it is; with the player's move of the weapon in her hand, as her main fist's (anchor_centre).
+Vec3 second_anchor_point(const WeaponFrame& f, const GripAnchor& a) {
+    const Vec3 c = anchor_centre(f, a);
+    return f.mirror ? c : across_middle(f, c);
+}
+// The other hand's pose (tracking) on its anchor. False: none for this weapon.
+bool second_anchor_pose(const WeaponFrame& f, Pose& out) {
+    const GripAnchor* a = second_anchor_of(f.profile);
+    if (!a || !f.hold) return false;
+    const Vec3 X = frame_dir(f, anchor_to_model(f, *a, {1, 0, 0})), Y = frame_dir(f, anchor_to_model(f, *a, {0, 1, 0})),
+               Z = frame_dir(f, anchor_to_model(f, *a, {0, 0, 1}));
+    const Pose r{frame_point(f, anchor_centre(f, *a)), quat_of_axes(X, Y, Z)};
+    out = f.mirror ? r : mirrored_pose(f, r);
+    return true;
+}
+// Session 65 (owners 262-264: "every single finger curling around the gun properly", "look like most, if not every
+// other VR game where you're two-handing a gun"): the other hand on a weapon with an authored second anchor (above) is
+// drawn with authored finger curls, index, middle, ring and little finger, a cup round her main hand's fingers with
+// each lower finger a little more closed, as VR games pose a support hand. Nothing closes them by contact: that left
+// them half open where they first met her main hand, or shut on air below it (vr1830, vr1831). Its thumb is authored
+// too, forward along the frame (sh3vr_body.cpp support_thumb). Not where it took hold away from the second grip (Hold
+// weapons anywhere: its fingers close on the part there). Testing: SH3_SUPPORT="p:i,m,r,l[@frame];..." (the rig).
+GripAnchor support_curls[kProfiles] = {
+    {true, {0.65f, 0.68f, 0.71f}, 0.74f, 0.0f},  // handgun (index, middle, ring; little in the turn's place: vr1841)
+    {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f},
+    {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f}, {false, {}, 0.0f},
+};
 bool native_main_pose(const WeaponFrame& f, int h, const GripPlace* g, Pose& out);  // (below)
 Vec3 model_of(const WeaponFrame& f, Vec3 t);                                         // (below)
 // The handgun's other hand wraps her main fist (kHolds' notes): its fitted place was fitted round her fist at build
@@ -2082,6 +2159,13 @@ Pose second_hand_pose(const WeaponFrame& f, int h, const GripPlace* g) {
             }
             return out;
         }
+    }
+    // (session 65: the handgun's other hand on its own anchor, round her main hand; the player's two-hand grip spot
+    // moves it as it moves the grip's point, second_offset)
+    Pose sa;
+    if (second_anchor_pose(f, sa)) {
+        sa.position = sa.position + (frame_point(f, second_offset(f)) - frame_point(f, Vec3{}));
+        return sa;
     }
     const Quat R = place_turn(f, hd.second_rod, g, &hd.second_palm);  // (session 54: across the hold's palm too)
     Vec3 at = second_natural(f, g) + second_offset(f);
@@ -2300,7 +2384,7 @@ bool surface_hold_at(const WeaponFrame& f, int h, Vec3 spot, Vec3 ref_rod, Vec3 
     // Her palm laid on it: from 6 cm out, in 2 mm steps, until her palm's skin is within 3 mm of the weapon (or the
     // step before a knuckle or her palm would go in).
     const float step = 0.002f / f.scale;
-    float last_ok = -1e9f;
+    float last_ok = -1e9f, last_clear = 1e9f;
     for (float D = c.r + 0.06f / f.scale; D >= 0.0f; D -= step) {
         const Vec3 at = p + n * D;
         const Pose pose = hand_round(h, frame_point(f, at), frame_dir(f, out.rod), frame_dir(f, out.palm));
@@ -2308,10 +2392,14 @@ bool surface_hold_at(const WeaponFrame& f, int h, Vec3 spot, Vec3 ref_rod, Vec3 
         bool inside = false;
         body_palm_touch(h, pose, palm_clear, inside);
         if (inside) break;
-        last_ok = D;
+        last_ok = D, last_clear = palm_clear;
         if (palm_clear <= 0.003f) break;
     }
-    if (last_ok < -1e8f) return false;
+    // Session 65 (the owner's 0.1.15 log: two takes behind the handgun's slide laid her hand 6 cm out from the slide,
+    // under it beside the trigger guard, once on the main hand's side, its palm stopped by the frame below before it
+    // reached the slide; the rig's slide65.txt): a hold whose palm cannot come within 1.5 cm of its part holds the air
+    // and is not taken (the hand stays free, as anywhere else nothing fits).
+    if (last_ok < -1e8f || last_clear > 0.015f) return false;
     out.at = p + n * last_ok;
     out.on = true;
     return true;
@@ -3276,7 +3364,8 @@ Pose second_turned(const WeaponFrame& f, int h, const Pose& on) {
     if (t.weapon != game.weapon) t = SecondTurn{}, t.weapon = game.weapon;
     t.moving = false;
     const GripTurnRange g = f.profile >= 0 && f.profile < kProfiles ? kGripTurn[f.profile] : GripTurnRange{0, 0};
-    if (off || (g.rod <= 0.0f && g.palm <= 0.0f)) return on;
+    // (session 65: an other hand on its own anchor, laid round her main hand, is not turned on a grip of its own)
+    if (off || (g.rod <= 0.0f && g.palm <= 0.0f) || second_anchor_of(f.profile)) return on;
     // Session 49 (build 346's runs: turned 50 to 60 degrees across the palm, the fingers no longer closed round the
     // pump or the front: the index met the pump at once, the little finger met nothing; build 347 held the turn across
     // the palm to 30 degrees, a bound from her hand's bones taken alike both ways, and on the shotgun's pump her little
@@ -5483,6 +5572,25 @@ int combat_hand_mesh_report(int h, char* out, int n) {
         }
     }
     at = std::min(at, n - 1);
+    // (session 65: her hand's own points as drawn in the weapon's model units: the wrist, the index and little knuckles,
+    // the thumb's root and tip, each finger's tip (its last joint), to place a support pose by)
+    {
+        const HandMesh& hm = hand_mesh[h];
+        Aff iK;
+        if (at < n - 260 && inverse(mesh_held, iK)) {
+            auto M = [&](Vec3 v) { return mul(iK.r, v) + iK.t; };
+            const Vec3 w = M(hm.wrist), ki = M(hm.knuckle[0]), kl = M(hm.knuckle[3]), t0 = M(hm.thumb[0]),
+                       t2 = M(hm.thumb[2] + (hm.thumb[2] - hm.thumb[1]) * 0.8f);
+            at += std::snprintf(out + at, (size_t)(n - at), "; its points (model): wrist %.0f %.0f %.0f, knuckles 0 %.0f "
+                                "%.0f %.0f 3 %.0f %.0f %.0f, thumb root %.0f %.0f %.0f tip %.0f %.0f %.0f, last joints",
+                                w.x, w.y, w.z, ki.x, ki.y, ki.z, kl.x, kl.y, kl.z, t0.x, t0.y, t0.z, t2.x, t2.y, t2.z);
+            for (int f = 1; f < 5 && at < n - 30; f++) {
+                const Vec3 p = M(hm.joint[f][2]);
+                at += std::snprintf(out + at, (size_t)(n - at), " %c %.0f %.0f %.0f", "TIMRL"[f], p.x, p.y, p.z);
+            }
+        }
+    }
+    at = std::min(at, n - 1);
     // (session 38, vr549: her forearm's own skin as drawn against the weapon, its nearest and how far behind her wrist
     // along her forearm; ArmMesh, the rig only)
     const ArmMesh& am = arm_mesh[h];
@@ -5933,6 +6041,18 @@ bool weapon_thumb_wraps() {
 float combat_two_hand_ease() { return two_at_once && two_w > 0.001f ? 1.0f : two_w; }  // (session 57: two_at_once)
 bool combat_two_at_once() { return two_at_once; }
 bool combat_second_turning() { return second_turn.moving; }  // (0.1.12, session 49: second_turned)
+// Session 65: the other hand's authored curls on its second grip (support_curls), index to little finger.
+bool combat_support_curls(int h, float out[4]) {
+    static AnchorEnv env;
+    anchor_env_read(env, "SH3_SUPPORT", support_curls, nullptr);
+    if (!wf.placed || !wf.hold || h == main_hand() || hand_role[h] != 2 || other_surface(wf) ||
+        !second_anchor_of(wf.profile))
+        return false;
+    const GripAnchor& s = support_curls[wf.profile];
+    if (!s.on) return false;
+    out[0] = s.knuckle.x, out[1] = s.knuckle.y, out[2] = s.knuckle.z, out[3] = s.turn;
+    return true;
+}
 
 bool hand_action_at(Vec3& world) {
     if (hand_action.frames <= 0 || hand_action.hand < 0 || hand_action.found || !opt.take_by_hand) return false;

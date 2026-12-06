@@ -716,6 +716,39 @@ void rest_sub(Bone* B, int top) {
 
 // ---------------------------------------------------------------- state from frame to frame
 
+// 0.1.16: each arm's share of a two-handed hold's elbow (the other arm's is the take's ease, combat_two_hand_ease;
+// the main arm's eased on its own over about a quarter of a second, so a take does not jerk the elbow of a still hand)
+float two_hang_w[2] = {0.0f, 0.0f};
+int two_hang_frame[2] = {-1, -1};
+// (and, for the wrist's limit on a two-handed hold, each arm's elbow round its circle measured from straight down,
+// last frame's, and where the hold's reference began: see the wrist's limit)
+float two_abs_last[2] = {0.0f, 0.0f}, two_ref_start[2] = {0.0f, 0.0f}, two_wh_last[2] = {0.0f, 0.0f};
+bool two_abs_known[2] = {false, false};
+// (and how long each arm's place has been kept a little past the wrist's range with no place within it near: seconds)
+float two_past_t[2] = {0.0f, 0.0f};
+// (and how long each arm has been on a two-handed hold, seconds: the swing past range weighed less once it settles)
+float two_hold_t[2] = {0.0f, 0.0f};
+// 0.1.16 (owner 265, the pistol picture of build 448: "why are the elbows so close together"; vr1954 frame 7810, the
+// handgun in both hands, her elbows 6 cm apart under the gun: the other elbow hung 19 degrees out from straight down,
+// down + 0.35 out, 0.1.15's 42, and the main one 57 in toward her body, where her wrist is within its range): a
+// two-handed hold's elbows hang down and out, as a shooter's do from the shoulders to the grip (an isosceles stance's
+// triangle), down + 0.8 out, 39 degrees from straight down; the other arm's is put there, the main arm's weighed from
+// there, as far out as its wrist's range lets it.
+constexpr float kTwoHangOut = 0.8f;
+static float two_hang_share(int h) {
+    if (two_hang_frame[h] != rt_frame) {
+        two_hang_frame[h] = rt_frame;
+        const float want = combat_two_hand_ease();
+        if (h == off_hand())
+            two_hang_w[h] = want;
+        else {
+            two_hang_w[h] += (want - two_hang_w[h]) * (1.0f - std::exp(-12.0f * frame_dt()));
+            if (std::fabs(want - two_hang_w[h]) < 0.002f) two_hang_w[h] = want;
+        }
+    }
+    return two_hang_w[h];
+}
+
 struct Fade {
     float f = 0, hold = 0;
     void update(bool want) {
@@ -2275,12 +2308,73 @@ void arm_to(Bone* B, int h, const Pose& pose, const float curl[5], bool ghost) {
                         // weighed with those past (there VRArmIK's place 2.9, the wrist at the edge of its range 45
                         // round 1.3: that is taken, its forearm 22 from the middle).
                         const float swing = 0.5f * kPi;
+                        // 0.1.16 (owner 264, "dont bend stupidly with two hand grips"; vr1848 and vr1864 frames
+                        // 7702-7732, the other hand taking hold of the handgun: her main hand turned as the gun settled
+                        // into its two-handed place, VRArmIK's place went round its circle 150 degrees from one frame to
+                        // the next and back (its turn for the hand's roll flipping), and the place taken went with it:
+                        // her main elbow 26 cm round and back in 30 frames): on a two-handed hold the swing is weighed
+                        // from a place of the hold's own, measured round the circle from straight down (not from
+                        // VRArmIK's place): from where her elbow was as the take began, easing to where a two-handed
+                        // hold's elbow hangs, down and a little out (two_hang_share: the main arm over about a quarter
+                        // of a second, the other with its hand's take); last frame's place is kept by that measure too.
+                        // So her elbow goes as low as her wrist's range lets it, the same place for the same hold, and
+                        // nothing VRArmIK flips moves it. (Build 431 put the main elbow at the hanging place whatever
+                        // her wrist: the handgun's, the submachine gun's, the pipe's and the katana's main wrists went
+                        // from 46-91% of their range to 112-217%, vr1858 against vr1843. The other arm's still hangs
+                        // there, below, its wrist past its range at every place round the circle as before.)
+                        float phi_ref = 0.0f, abs_e1 = 0.0f;
+                        bool two_ref = false;  // (the swing weighed from the hold's own place)
+                        bool two_abs = false;
+                        Vec3 a1v{}, a2v{};
+                        {
+                            const Vec3 dn = Vec3{0, 1, 0} - dir * dot(Vec3{0, 1, 0}, dir);
+                            const float wh = two_hang_share(h);
+                            if (length(dn) > 1e-3f) {
+                                a1v = normalized(dn), a2v = cross(dir, a1v);
+                                abs_e1 = std::atan2(dot(e1, a2v), dot(e1, a1v));
+                                Vec3 hd = normalized(Vec3{0, 1, 0} + out * kTwoHangOut);
+                                hd = hd - dir * dot(hd, dir);
+                                if (wh > 0.001f && length(hd) > 1e-3f) {
+                                    const float hang_abs = std::atan2(dot(hd, a2v), dot(hd, a1v));
+                                    if (two_wh_last[h] <= 0.001f)
+                                        two_ref_start[h] = two_abs_known[h] ? two_abs_last[h] : abs_e1;
+                                    const float ref_abs =
+                                        two_ref_start[h] + wrap_angle(hang_abs - two_ref_start[h]) * std::min(1.0f, wh);
+                                    phi_ref = wrap_angle(ref_abs - abs_e1), two_ref = true;
+                                    two_abs = two_abs_known[h];
+                                }
+                            }
+                            two_wh_last[h] = wh;
+                            two_hold_t[h] = wh > 0.001f ? two_hold_t[h] + frame_dt() : 0.0f;
+                        }
                         constexpr float kPastRange = 1000.0f;
                         auto within = [](const Wv& w) { return w.strain >= 0.0f && w.tw_past <= 0.0f; };
+                        const float swk_past = 1.0f - 0.9f * std::clamp((two_hold_t[h] - 0.4f) / 0.5f, 0.0f, 1.0f);
                         auto weigh = [&](const Wv& w, float phi) {
                             if (!w.ok) return 1e9f;
-                            const float rest = (phi / swing) * (phi / swing) + (w.tw_past / 80.0f) * (w.tw_past / 80.0f);
-                            return within(w) ? w.strain + rest : kPastRange + w.share * w.share + rest;
+                            // (build 447, vr1941 and vr1947 frame 10828: the steel pipe in both hands, every place
+                            // round the circle past range, her wrist or her forearm's turn; weighed whole from the
+                            // hanging place, 85 degrees round, the swing held her main elbow where her wrist was drawn
+                            // 107% of its range, 0.1.15 91%, a place 21 degrees round weighing 0.25 less for her wrist
+                            // and forearm) on a two-handed hold, past range, the swing from the hold's own place
+                            // weighs a tenth: her wrist and forearm first, the swing only between places alike for them.
+                            // (Build 448, vr1948: weighed so from the take on, as the other hand took the handgun her
+                            // forearm's turn went 7 degrees past its range for 30 frames and her main elbow followed
+                            // its ease 7 cm round and 9 cm back, and on the shotgun's take it rose 9 cm higher on its
+                            // way: the whole swing for the take's first 0.4 seconds, as 446, then a tenth by 0.9.)
+                            const float sw = wrap_angle(phi - phi_ref) / swing;
+                            const float swk = two_ref && !within(w) ? swk_past : 1.0f;
+                            const float rest = swk * sw * sw + (w.tw_past / 80.0f) * (w.tw_past / 80.0f);
+                            // (build 450, owner 265-266: "why are the elbows so close together", "other vr games
+                            // with examples for arm/elbow positions for two handing"; the power isosceles stance's
+                            // shooting elbow points out, its support elbow down, as VRArmIK's own elbow, from a study
+                            // of what players find natural, put the handgun's main elbow 64 degrees out, where the
+                            // limit took it 57 in toward her body, her wrist at 41-49% of its range, vr1954 frame
+                            // 7810) on a two-handed hold, within range, her wrist's strain weighs a twentieth: her
+                            // elbow goes out toward the stance until her wrist nears the edge of its range (the
+                            // joint's cost still rising without bound there, so never past it)
+                            return within(w) ? w.strain * (two_ref ? 0.05f : 1.0f) + rest
+                                             : kPastRange + w.share * w.share + rest;
                         };
                         constexpr int kSteps = 30;
                         const float step = kPi / kSteps;
@@ -2294,13 +2388,15 @@ void arm_to(Bone* B, int h, const Pose& pose, const float curl[5], bool ghost) {
                         };
                         for (int i = 1 - kSteps; i <= kSteps; i++)
                             if (i != 0) try_at(i * step);
+                        if (phi_ref != 0.0f) try_at(phi_ref);  // (0.1.16: the two-handed hold's own place)
                         const float coarse = best_phi;
                         try_at(coarse - 0.5f * step);
                         try_at(coarse + 0.5f * step);
                         // the place taken last frame kept while it weighs within a tenth of the least (no flicking
                         // between two about as good; not after a gap), compared only with places alike within the
                         // wrist's range or alike past it (build 349: a place past it is never kept over one within)
-                        const float last = st.wl_deg[h] * kPi / 180.0f;
+                        const float last =
+                            two_abs ? wrap_angle(two_abs_last[h] - abs_e1) : st.wl_deg[h] * kPi / 180.0f;
                         if (!reset && last != best_phi) {
                             const Wv w = last == 0.0f ? v0 : eval(last);
                             const float j = weigh(w, last);
@@ -2341,11 +2437,111 @@ void arm_to(Bone* B, int h, const Pose& pose, const float curl[5], bool ghost) {
                                 best_j = near_j, best_phi = near_phi, best_v = near_v;
                             }
                         }
+                        // 0.1.16 (owner 264, "dont bend stupidly with two hand grips"; the rig's two-handed holds,
+                        // builds 434-444): on a two-handed hold (either arm; the other arm is then hung below) the
+                        // elbow goes on from the place it took last frame, measured round from straight down, as a
+                        // real arm's does, and never goes round to a far place because it weighs a little less or
+                        // because its own has gone. Taken anew each frame, the best place round the circle went to
+                        // the other side of it: as the other hand took hold of the handgun, its place gone past
+                        // range by the forearm's turn for 20 frames, her main elbow 27 cm round and back (vr1870);
+                        // the handgun turned 14 degrees to the left, from 62 degrees round toward her body to 73 out
+                        // toward her side, 30 cm in 14 frames, its own place still within range but weighing more
+                        // (vr1889, vr1898); raised toward the eyes, its place bringing her forearm within 18 cm of
+                        // them, 140 degrees round over her shoulder (vr1904); the shotgun turned, back and forth
+                        // between two places 110 degrees apart every two frames (vr1889). Now:
+                        //   - last frame's place no longer to be taken (her forearm before the eyes, her elbow into
+                        //     her trunk or raised over her hand, her forearm's skin flipping over, the hinge): the
+                        //     nearest that can be at most 30 degrees round (3 a step, each way; within range first);
+                        //     with none, the best place as before;
+                        //   - past range (her wrist's, or her forearm's turn): the nearest place within range at most
+                        //     30 degrees round;
+                        //   - otherwise downhill from it: to a neighbouring place 3 degrees round that weighs less,
+                        //     and on while one does, 30 degrees a frame at most (her elbow drawn there over a few
+                        //     frames, 8 degrees a frame at most), so it stays in the trough of least strain it is in
+                        //     and follows it as the hands and VRArmIK's place turn, never going round to a far one
+                        //     (build 445 went 1.5 degrees a frame: vr1935 frames 8320-8390, the shotgun's take, VRArmIK's
+                        //     place turning 2.5 a frame, her main elbow was left out level at her side and her wrist
+                        //     folded 100 to 175 degrees toward the palm, where 435 took places 60 to 75 round, beside
+                        //     her body, the wrist 25 toward the palm and 45 to the side);
+                        //   - past range for more than 0.4 seconds (longer than a take's turn, vr1870's 20 frames)
+                        //     with a place within range elsewhere round the circle, or one weighing clearly less (by
+                        //     0.15: a wrist's share of its range squared): toward it, at most 3 degrees a frame (a
+                        //     glide, not a swing; build 441, vr1910 frames 8060-8100: the handgun raised and lowered,
+                        //     her elbow left over her shoulder with her wrist bent back 72 degrees).
+                        // (Builds 441-444 kept a place a little past range (half the wrist's range, 50 degrees of the
+                        // forearm's turn) and moved it only within those bounds: on the katana's and the beam saber's
+                        // two-handed holds, where every place round the circle is past range, the wrist easing toward
+                        // the forearm's turn's limit, her main elbow stayed where it took hold, her wrist drawn 123%
+                        // and 128% of its range, where 435 took the least strained place, 83% and 85% (vr1917,
+                        // vr1922, vr1928; vr1934 frame 11305: from -60 to 135 degrees round, the wrist 33% to 270%
+                        // of its range as her forearm's turn went 99 past its own to within it).)
+                        const bool two_keep = two_wh_last[h] > 0.001f;
+                        if (two_keep && two_abs && !reset) {
+                            const float sc = std::clamp(frame_dt() * 72.0f, 0.5f, 3.0f);
+                            float phi = last;
+                            Wv v = last == 0.0f ? v0 : eval(last);
+                            bool have = v.ok;
+                            if (!v.ok) {
+                                float ok_phi = 0.0f;
+                                Wv ok_v;
+                                bool in = false, any = false;
+                                for (int s = 1; s <= 10 && !in; s++)
+                                    for (int sg = -1; sg <= 1 && !in; sg += 2) {
+                                        const float p = wrap_angle(last + sg * s * 3.0f * kPi / 180.0f);
+                                        const Wv e = eval(p);
+                                        if (e.ok && within(e))
+                                            phi = p, v = e, in = true;
+                                        else if (!any && e.ok)
+                                            ok_phi = p, ok_v = e, any = true;
+                                    }
+                                if (in)
+                                    have = true;
+                                else if (any)
+                                    phi = ok_phi, v = ok_v, have = true;
+                            } else {
+                                bool in = within(v);
+                                if (!in)
+                                    for (int s = 1; s <= 10 && !in; s++)
+                                        for (int sg = -1; sg <= 1 && !in; sg += 2) {
+                                            const float p = wrap_angle(last + sg * s * 3.0f * kPi / 180.0f);
+                                            const Wv e = eval(p);
+                                            if (e.ok && within(e)) phi = p, v = e, in = true;
+                                        }
+                                two_past_t[h] = in ? 0.0f : two_past_t[h] + frame_dt();
+                                if (phi == last) {
+                                    float jv = weigh(v, last);
+                                    if (!in && two_past_t[h] > 0.4f && best_phi != last &&
+                                        (within(best_v) || best_j < jv - 0.15f)) {
+                                        const float stp = 3.0f * kPi / 180.0f * sc;
+                                        const float p =
+                                            wrap_angle(last + std::clamp(wrap_angle(best_phi - last), -stp, stp));
+                                        const Wv e = eval(p);
+                                        if (e.ok) phi = p, v = e;
+                                    } else
+                                        for (int s = 0; s < 10; s++) {
+                                            float np = phi, nj = jv;
+                                            Wv nv = v;
+                                            for (int sg = -1; sg <= 1; sg += 2) {
+                                                const float p = wrap_angle(phi + sg * 3.0f * kPi / 180.0f);
+                                                const Wv e = eval(p);
+                                                const float je = weigh(e, p);
+                                                if (e.ok && je < nj - 0.005f) np = p, nv = e, nj = je;
+                                            }
+                                            if (np == phi) break;
+                                            phi = np, v = nv, jv = nj;
+                                        }
+                                }
+                            }
+                            if (have) best_phi = phi, best_v = v, best_j = weigh(v, phi);
+                        } else
+                            two_past_t[h] = 0.0f;
                         if (best_phi != 0.0f) {
                             Ec = ax.to(Cc + (e1 * std::cos(best_phi) + e2 * std::sin(best_phi)) * rr - S);
                             wl_deg = best_phi * 180.0f / kPi;
                             wl_tier = within(best_v) ? 1 : 3;
                         }
+                        if (length(a1v) > 0.5f)  // (0.1.16: the place taken, round from straight down)
+                            two_abs_last[h] = wrap_angle(abs_e1 + best_phi), two_abs_known[h] = true;
                     }
                 }
             }
@@ -2358,20 +2554,51 @@ void arm_to(Bone* B, int h, const Pose& pose, const float curl[5], bool ghost) {
             // a two-handed hold, her other arm on the weapon's second grip (combat_two_hand_ease, 0 off it to 1 on it)
             // has its elbow turned from there toward down and a little out round the shoulder-hand line, 60% of the way
             // (less where that would bring her forearm nearer the eyes than 18 cm or her elbow into her trunk).
+            // 0.1.16 (owner 264: "make sure elbows look proper and dont bend stupidly with two hand grips"; vr1848, the
+            // rig's two-handed holds seen whole from outside: her left elbow on the handgun's second grip went 10 cm
+            // from one place to another and back with both hands still (the wrist's limit taking one place round its
+            // circle, then another, her wrist at the edge of its range at every place), and as her other hand took
+            // hold her main elbow swung 26 cm round its circle and back over 40 frames, her main hand still, 0.1.15's
+            // vr1814 the same): on a two-handed hold the other arm's elbow hangs as a two-handed hold's does, down and a
+            // little out, wherever VRArmIK and the wrist's limit left it (one place for a hold, nothing to swing
+            // between; its wrist past its range at every place round the circle as before), farther out only where that
+            // would bring her forearm nearer the eyes than 18 cm or her elbow into her trunk; with none of those clear,
+            // 0.1.15's share of the way from where they left it. It goes with its hand's take (two_hang_share). The
+            // main arm's elbow is weighed from the same hanging place by the wrist's limit above, so it hangs as low
+            // as her wrist's range lets it (build 431 hung it here too: its wrist past its range on four weapons).
+            // (Build 436 hung it only where the wrist's limit found no place within its range, weighing it from the
+            // hanging place as the main arm otherwise: vr1882, the handgun's other forearm then went out level at her
+            // side, as 0.1.14's did, wherever its wrist found a place within range, and her elbow went 13-15 cm between
+            // the two as her hands moved. Build 435's runs, hung throughout: the other wrist past its range on the
+            // steel pipe left-handed, 122% where 0.1.15 had 94%, and the left-handed submachine gun's at 100%; see the
+            // release notes' Known for now.)
             if (h == off_hand()) {
-                const float w2 = combat_two_hand_ease();
+                const float w2 = two_hang_share(h);
                 if (w2 > 0.001f) {
                     const Vec3 E1 = S + ax.from(Ec), h0 = normalized(E1 - S);
-                    const Vec3 low = normalized(Vec3{0, 1, 0} + out * 0.35f);
                     const float ey1 = fore_eyes(E1), tr1 = length(E1 - nearest_on(B[kPelvis].o, B[kNeck].o, E1));
+                    auto clear_of_eyes = [&](const Vec3& E2) {
+                        const float ey = fore_eyes(E2), tr = length(E2 - nearest_on(B[kPelvis].o, B[kNeck].o, E2));
+                        return !((ey < keep_eyes && ey < ey1 - 0.002f * kU) || (tr < 0.13f * kU && tr < tr1 - 0.002f * kU));
+                    };
+                    bool hung = false;
+                    for (const float o : {kTwoHangOut, 1.1f, 1.4f, 1.8f}) {
+                        const Vec3 mixed = lerp(h0, normalized(Vec3{0, 1, 0} + out * o), w2);
+                        Vec3 E2;
+                        if (length(mixed) < 1e-3f ||
+                            !joint_for(S, want.o, a1, a2, kArmStretch, normalized(mixed), E2) || !clear_of_eyes(E2))
+                            continue;
+                        Ec = ax.to(E2 - S);
+                        hung = true;
+                        break;
+                    }
+                    const Vec3 low = normalized(Vec3{0, 1, 0} + out * kTwoHangOut);
                     for (const float share : {0.6f, 0.45f, 0.3f, 0.15f}) {
+                        if (hung) break;
                         const Vec3 mixed = lerp(h0, low, share * w2);
                         Vec3 E2;
                         if (length(mixed) < 1e-3f ||
-                            !joint_for(S, want.o, a1, a2, kArmStretch, normalized(mixed), E2))
-                            continue;
-                        const float ey = fore_eyes(E2), tr = length(E2 - nearest_on(B[kPelvis].o, B[kNeck].o, E2));
-                        if ((ey < keep_eyes && ey < ey1 - 0.002f * kU) || (tr < 0.13f * kU && tr < tr1 - 0.002f * kU))
+                            !joint_for(S, want.o, a1, a2, kArmStretch, normalized(mixed), E2) || !clear_of_eyes(E2))
                             continue;
                         Ec = ax.to(E2 - S);
                         break;
@@ -3384,6 +3611,7 @@ struct IkCheck {
     Vec3 prev_tl[2], prev_ta[2], prev_tb[2];
     Bone prev_chest;                    // (her chest last frame, for the log)
     Vec3 a_tl[2], a_ta[2], a_tb[2], a_eyes[2], a_pelvis[2];  // each hand's stillness: where it began
+    float a_hang[2] = {};                                    // (and its arm's two_hang_w then)
     int still[2] = {};
     int moved_at[2] = {-100, -100};     // the last frame each hand's place moved 3 cm or turned 5 degrees (or began)
     Vec3 settle_e[2], settle_f[2];
@@ -3558,13 +3786,16 @@ void ik_checks(const Bone* P) {
         // still: within 1 mm and half a degree of where they were as this stillness began, not of last frame's (vr728:
         // her body still settling after a scene, under 1 mm a frame, had moved her shoulder a centimetre in ten
         // frames, and her elbow with it, counted as settled)
+        // (0.1.16: and the arm's share of a two-handed hold's elbow, two_hang_w, as it was: the other hand taking hold
+        // or letting go moves a still hand's elbow to or from the two-handed hold's place, as her hand moving would)
         const bool still = was && body_was && length(tl - c.a_tl[h]) < 0.001f * kU && dir_turn(ta, c.a_ta[h]) < 0.5f &&
                            dir_turn(tb, c.a_tb[h]) < 0.5f && length(eyes - c.a_eyes[h]) < 0.001f * kU &&
-                           length(pelvis - c.a_pelvis[h]) < 0.001f * kU;
+                           length(pelvis - c.a_pelvis[h]) < 0.001f * kU && std::fabs(two_hang_w[h] - c.a_hang[h]) < 0.002f;
         if (still)
             c.still[h]++;
         else
-            c.still[h] = 0, c.a_tl[h] = tl, c.a_ta[h] = ta, c.a_tb[h] = tb, c.a_eyes[h] = eyes, c.a_pelvis[h] = pelvis;
+            c.still[h] = 0, c.a_tl[h] = tl, c.a_ta[h] = ta, c.a_tb[h] = tb, c.a_eyes[h] = eyes, c.a_pelvis[h] = pelvis,
+            c.a_hang[h] = two_hang_w[h];
         const Vec3 el = local_dir(chest, P[sk.elbow[h]].o - S);
         const Vec3 fd = local_dir(chest, P[sk.hand[h]].o - P[sk.elbow[h]].o);
         const Vec3 out_l = local_dir(chest, her_right(game.yaw));

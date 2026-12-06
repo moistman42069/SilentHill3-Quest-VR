@@ -4397,6 +4397,61 @@ void grip_slices(int h, const HandState& s) {
 // - A free hand: the controls' curl, stopped by the world (the probes) and by the weapon (a touch's tick when a finger
 //   first meets it).
 // The fitted pose and the live pose must close a clear support finger the same way.
+// Session 65 (owners 262-264): the other hand's authored thumb on a second grip with an authored support pose
+// (combat_support_curls): forward along the frame, laid alongside her index as a support thumb is, not searched for
+// (the grasp's search left it standing up beside the slide, vr1836). By profile, ThumbPose's degrees. Testing:
+// SH3_SUPPORT_THUMB="p:abd,flex,twist,mcp_flex,mcp_abd,ip_flex[@frame];..." (the rig).
+constexpr int kSupportProfiles = 10;  // (sh3vr_combat.cpp kProfiles)
+struct SupportThumb {
+    bool on;
+    ThumbPose t;
+};
+SupportThumb support_thumb[kSupportProfiles] = {
+    {true, {-10.0f, -10.0f, 0.0f, 5.0f, 0.0f, 5.0f, 0.0f}},  // handgun (vr1842 s1: forward along the frame, resting on it)
+    {false, {}}, {false, {}}, {false, {}}, {false, {}}, {false, {}}, {false, {}}, {false, {}}, {false, {}}, {false, {}},
+};
+static bool support_thumb_of(ThumbPose& out) {
+    struct At {
+        int p, frame;
+        ThumbPose t;
+        bool done;
+    };
+    static At list[24];
+    static int n = -1;
+    if (n < 0) {
+        n = 0;
+        const char* v = std::getenv("SH3_SUPPORT_THUMB");
+        while (v && *v && n < 24) {
+            At& e = list[n];
+            e = At{-1, -1, {}, false};
+            int used = 0;
+            if (std::sscanf(v, "%d:%f,%f,%f,%f,%f,%f%n", &e.p, &e.t.abd, &e.t.flex, &e.t.twist, &e.t.mcp_flex,
+                            &e.t.mcp_abd, &e.t.ip_flex, &used) != 7 || used <= 0) {
+                rt_log("VR: SH3_SUPPORT_THUMB: \"%s\" not read (p:abd,flex,twist,mcp_flex,mcp_abd,ip_flex[@frame])", v);
+                break;
+            }
+            v += used;
+            if (*v == '@') {
+                int f = 0, u2 = 0;
+                if (std::sscanf(v, "@%d%n", &f, &u2) == 1 && u2 > 0) e.frame = f, v += u2;
+            }
+            n++;
+            while (*v == ';' || *v == ' ') v++;
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        At& e = list[i];
+        if (e.done || rt_frame < e.frame || e.p < 0 || e.p >= kSupportProfiles) continue;
+        e.done = true;
+        support_thumb[e.p] = SupportThumb{true, e.t};
+        rt_log("VR: frame %d: SH3_SUPPORT_THUMB: profile %d's support thumb CMC %.0f %.0f %.0f, MCP %.0f %.0f, IP %.0f",
+               rt_frame, e.p, e.t.abd, e.t.flex, e.t.twist, e.t.mcp_flex, e.t.mcp_abd, e.t.ip_flex);
+    }
+    const int prof = weapon_shape_key() >= 0 ? weapon_shape_key() / 2 : -1;
+    if (prof < 0 || prof >= kSupportProfiles || !support_thumb[prof].on) return false;
+    out = thumb_pose_clamp(support_thumb[prof].t);
+    return true;
+}
 static float held_finger_target(float contact, float base, float free_from, int role, int finger) {
     if (contact >= 0.0f) return contact;
     if (role == 2 && finger != kThumb && free_from >= 0.0f) return 1.0f;
@@ -4475,11 +4530,17 @@ void body_fingers() {
         // drawn (weapon_shape_standin), and her hand on it is as the player holds it; once built, closed round it)
         const bool open_hand = (role == 1 || role == 2) && weapon_shape_standin();
         bool thumb_met = false;  // (0.1.14: the free thumb stopped by the world or the weapon in the other hand)
+        // Session 65: the other hand on a second grip with an authored support pose (sh3vr_combat.cpp support_curls):
+        // its four fingers at their authored curls, nothing closing them by contact; its thumb's grasp as before
+        float sup[4];
+        const bool support = role == 2 && !open_hand && combat_support_curls(h, sup);
         for (int f = 0; f < 5; f++) {
             float target = s.want[f], free_from = 0;
             float contact = -1.0f;  // (session 56: the curl it meets the weapon at, finger_contact; -1: none)
             if (open_hand) {
                 target = s.want[f];
+            } else if (support && f != kThumb) {
+                target = sup[f - kIndex];
             } else if (role == 1 || role == 2) {
                 const float hold = weapon_hold_curl(h);
                 // 0.1.8 (owner message 146): a gun's trigger finger lays its pad on the trigger itself (its blade from
@@ -4574,8 +4635,11 @@ void body_fingers() {
                     // The old search (thumb_resting: thumb_wrap's swing, lane and root curl, its rest eased, lifted or
                     // taken at once) is gone; thumb_rest stays only for the fist fits (body_grip_fit). A frame with no
                     // grasp (the weapon not yet placed) keeps the hold's curl.
-                    if (f == kThumb && grip_fit_mode_on() && her_hands[h].valid &&
-                        thumb_grasp_of(h, s.shown, grasp_target, grasp_fresh))
+                    // (session 65: an authored support pose's thumb is its own, support_thumb_of)
+                    if (f == kThumb && support && her_hands[h].valid && support_thumb_of(grasp_target))
+                        grasp_have = true, target = 0.8f;
+                    else if (f == kThumb && grip_fit_mode_on() && her_hands[h].valid &&
+                             thumb_grasp_of(h, s.shown, grasp_target, grasp_fresh))
                         grasp_have = true, target = 0.8f;
                 }
             } else if (role == 3 || part) {

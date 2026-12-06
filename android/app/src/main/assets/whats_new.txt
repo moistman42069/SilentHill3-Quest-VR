@@ -1,3 +1,16 @@
+0.1.16:
+
+- A real two-handed pistol grip. Your other hand on the handgun holds it as a shooter does: its palm on the grip's
+  free side, its fingers wrapped round the front of your main hand's fingers, its thumb laid forward along the frame.
+  Before, it sat under the grip palm up, some fingers half open and the rest curled into a fist on the air. A
+  left-handed player's right hand takes the same hold mirrored.
+- Both elbows take a shooter's two-handed stance: the other elbow down and out, the main one out toward her side
+  as far as her wrist allows (before, it tucked in under the gun, the forearms side by side). They stay put while your
+  hands are still; taking hold no longer swings the main elbow round, and turning or raising the weapon it goes along
+  instead of jumping across.
+- Hold weapons anywhere: away from the grip, your hand closes on the slide or barrel only where it reaches it. Behind
+  the slide, out of reach, it stays open instead of closing on the air.
+
 0.1.15:
 
 - Your other hand only takes hold where it is on the weapon. Within 12 cm of a weapon's two-hand grip it snaps onto

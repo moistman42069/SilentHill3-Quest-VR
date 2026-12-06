@@ -503,6 +503,7 @@ bool weapon_two_handed();     // 0.1.6: the other hand on the weapon's second gr
 float combat_two_hand_ease();  // 0.1.11: the other hand's ease onto the second grip (0 off it .. 1 on it)
 bool combat_second_turning();  // 0.1.12 (session 49): the other hand turning on its grip (its fingers wait, as easing)
 bool combat_two_at_once();     // 0.1.12 (session 57): the other hand went onto its grip at once this take (its thumb too)
+bool combat_support_curls(int h, float out[4]);  // session 65: the other hand's authored curls (index..little) there
 // Owner 61 (session 14): the beam saber in the VR hand with physical melee on: the main trigger is the game's ready alone
 // (its beam lit, action 7), the attack the swings' own (vr202: the attack held with the ready gave action 37, no beam).
 bool combat_trigger_readies();

@@ -111,6 +111,16 @@ wrong shows in sh3.log / sh3-crash.log (the launcher's Logs tab, Download/SH3Que
 - [ ] 0.1.8 Hold weapons anywhere (Hands and weapons, off to start): on, grip a gun's barrel or slide or a pipe's
       shaft with the other hand: it takes hold there, wrapped round that part; off, it takes each weapon's two-hand
       grip. A Two-hand grip spot moved 2 cm or more off the natural grip wraps the part there too.
+- [ ] 0.1.16 Both hands on the handgun (Hold weapons anywhere on, the other hand within 12 cm of the grip): the other
+      hand's palm on the grip's free side, its fingers wrapped round the front of the main hand's fingers, its thumb
+      forward along the frame, resting on it; no finger curled into a fist on the air, none standing open. Look from
+      above, from the side and with the gun raised to your eyes. Left-handed: the same, mirrored.
+- [ ] 0.1.16 Both hands on any two-handed weapon (the handgun, the shotgun, the submachine gun, the flamethrower, the
+      pipe, the katana, the maul): both elbows take a shooter's stance, the other one down and out, the main one out
+      toward her side, so her forearms come to the weapon from either side, never side by side under it. They stay put
+      while your hands are still; taking hold never swings the main elbow round. Move the weapon round
+      slowly: the elbows follow without jumping. Behind the slide with Hold weapons anywhere, out of reach: the hand
+      stays open.
 - [ ] 0.1.15 Both hands on the handgun: the other hand closes round the gun (its two-hand grip, or a part it can
       close round), never on the air beside it; 16 cm ahead of the gun it takes nothing. Its elbow hangs down and a
       little out, the forearm rising to the grip from below (not level from far out at her side). After updating, the
