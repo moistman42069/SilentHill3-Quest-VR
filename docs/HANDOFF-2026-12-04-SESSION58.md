@@ -325,12 +325,32 @@ nothing") rebuilt its record from its transcript and its files. Its own notes: C
   release key's certificate 38811d96...); copied to C:/SH3Quest/SH3QuestVR-0.1.16.apk. Release set (baseline): vr1966-vr1971
   on build 450 (checks1966.sh). The pistol picture sent: C:/SH3Quest/pictures-0116/handgun-two-hand-0.1.16.png.
 
+## Session 66 (2026-12-06; owner 267 with a 0.1.16 log: "Finally, I think we nailed it. Don't regress anything ...
+## the ... chest lamp ... radius ... too big. Make it fairly smaller ... add an area to expand its radius"; "make it so
+## the ... native game pointer or cursor is invisible, but our VR pointer stays"; "make ... this most recent release
+## ... the base going forward for any other ports"; "Don't take your sweet fucking time")
+
+- Build 451 (AUDIT row 243): the chest flashlight taken within 7 cm (was 13), option "Chest flashlight radius"
+  (chest_light_radius_cm, 4-20 cm, game table and Options.java); the take logs the hand's distance. The game's mouse
+  cursor (sub_004DD300, a new sh3.c wrapper: regen --recomp-only, its recomp_lookup_manual case, build_quest.py's
+  list) not drawn while VR's pointer is on a screen; the click zones still answer (vr1972).
+- docs/PORTING-BASE.md + tag `port-base` (= v0.1.17): THE base for the other Silent Hill ports (SH2 on sh2-nx, SH4
+  on sh4-nx). The owner approved 0.1.16's grips and elbows on the headset: keep them as they are.
+- Checks on 451: vr1972 inventory_click, vr1973 flashlight, vr1974 pics383 (against vr1966: same past-range count,
+  one-handed wrists swinging between the same two settled places as before). The rig's eye pictures in the inventory
+  are black (the game draws no 3D there); the panel picture shows the screen.
+- 0.1.17 published 2026-12-06: main fa26bc9, tags v0.1.17 and port-base, SH3QuestVR-0.1.17.apk 9,856,106 bytes, SHA-256
+  7e1d1f310f2db7f859747492523c67d4f94c4c1f1f87bce83eb94bc43b6168cb (GitHub's digest and a fresh download matching, the
+  release key's certificate 38811d96...); copied to C:/SH3Quest/SH3QuestVR-0.1.17.apk. Baseline pictures: vr1966-vr1971
+  (0.1.16's set) and vr1972-vr1974 (451).
+
 ## Next, in order
 
 (Session 58's steps 1-2 done in session 59, builds 407-413; step 3's docs drafted.)
 Session 62: 0.1.12 and 0.1.13 published (above); issues 1-3 left open (owner).
-Session 63: 0.1.14 published (above). Session 64: 0.1.15 published (above). Session 65: 0.1.16 published (above). Next:
-players' reports on 0.1.16 (the support hand's pistol grip; the elbows' stance), then on 0.1.15 (the
+Session 63: 0.1.14 published (above). Session 64: 0.1.15 published (above). Session 65: 0.1.16 published (above).
+Session 66: 0.1.17 published (above), the base for the other ports (docs/PORTING-BASE.md). Next:
+players' reports on 0.1.17 (the flashlight's radius, the hidden cursor) and 0.1.16 (the support hand's pistol grip; the elbows' stance), then on 0.1.15 (the
 other hand on the gun, never the air; the other elbow lower; Two-hand grip spot reading As saved after updating).
 
 1. Read the release set on build 416 whole (release416.sh: checks1683.sh A-D 1683-1719, checks1720.sh, checks1721.sh
