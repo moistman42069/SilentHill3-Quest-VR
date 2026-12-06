@@ -344,13 +344,56 @@ nothing") rebuilt its record from its transcript and its files. Its own notes: C
   release key's certificate 38811d96...); copied to C:/SH3Quest/SH3QuestVR-0.1.17.apk. Baseline pictures: vr1966-vr1971
   (0.1.16's set) and vr1972-vr1974 (451).
 
+## Session 67 (2026-12-06; owner 268: GitHub issue 4, "fix/do verything here. make sure pcvr release is good. make no
+## mistakes. proceed with list. make any adjustments the new defaults as you see fit"; owner 269: "instead of magazine
+## everywhere on by default, make it so you can grab from waist and shoulder for magz. left/right shoulder accordingly.
+## this will be the default with grab anywhere a toggle still if wanted")
+
+- Issue 4 (a player's stream on 0.1.17): doors and items stop working, mostly in fights; a new magazine hard to grab;
+  melee with anything but the knife "really sucks" (the pipe useless; hits should come where the weapon touches); the
+  guide dot not on the gun; a PC version. Builds 452-455 (AUDIT row 244):
+  - sh3vr_combat.cpp: the weapon hand uses doors and items as the free hand does (hand_reach_point,
+    update_grabbing, update_door_hold); a use the game does not take at once is asked again for up to 2 s
+    (hand_action.retry_until), ended by the main trigger past 0.6, a swing's attack or aim window, an event or a
+    gesture; a grab cancels the attack and aim windows, so a swing's pending attack never turns a use into an attack.
+  - Magazines: kAmmoShoulder, an ammo pocket over the off hand's own shoulder (-0.16 x mirrored, 0.10 of her height
+    down, 0.06 m back; the ammo pouch's radius), off hand only; "Magazines over your shoulder" (mag_shoulder) on;
+    "Grab magazines anywhere" (mag_anywhere) off (owner 269); the reload hint names the belt and the shoulder
+    (sh3vr_reload.cpp). xr_sim.cpp: lh_at_holster 6 is the shoulder pocket.
+  - Heavy weapons (pipe, katana, maul, beam saber): contact only while "Heavy weapon swing animation" is off (its
+    default): no game swing; the hit where the weapon touches, with the weapon's own attack id (load_learned kKnown,
+    every melee weapon's id known from the start, the stomp never learned); a whoosh per swing (kSoundSwing).
+  - The guide dot drawn on this frame's barrel line at the probe's distance (sh3vr_body.cpp guide_t, guide_hit).
+  - The PC VR release: host_win_pc.c (the game folder picker remembered in sh3vr_game_folder.txt, sh3.log in the
+    game folder, message boxes for VR failing and crashes), rt_core.c, launcher.c, CMakeLists.txt; xr_openxr.cpp on
+    Windows: find_system asks again for 15 s on XR_ERROR_FORM_FACTOR_UNAVAILABLE and says the plain reason with the
+    runtime's name; tools/package_pc.py (the zip), tools/pcvr_null.ps1 (SteamVR's null driver, the runtime given to
+    the process only, steamvr.vrsettings put back), docs/README-PC.txt.
+- Checks: vr1975-vr1977 (453), vr1978-vr1980 (454), then the release build 455: vr1985 fight454 (the pipe at
+  contact, the dog dead), vr1986 door452 (the gun hand's door after a shot: 11 asks, then used), vr1987 mag454 (the
+  shoulder, nothing out at the side, the belt), vr1988 inventory_click and vr1989 flashlight (as vr1972/vr1973),
+  vr1990 pics383 (against vr1974: ik_check passes, picsum.awk the same 80 past range, wrists within 1 point). The
+  checks script: C:/SH3Quest/checks1985.sh. Runs 1991 on are free.
+- PC VR: SteamVR's null driver (C:/SH3Quest/pcvr/n1-n4: the session, both eyes, the opening movie, the title, 3D play,
+  frame times), VDXR with no headset (pcvr/vd1: the box, flat), the release zip's own exe (pcvr/zip0118play2,
+  -Keys "210:Return,...,226:Return" for the title after the 192 s movie: a new game, first person; about 80 frames a
+  second in the first scene at 90 Hz, the same at 80% and 100%: the frame's own work, in the notes' Known for now).
+  VDXR lists XR_KHR_opengl_enable. Not played on a real PC headset; NVIDIA only (AMD's recent drivers list GL_OVR_multiview2).
+- 0.1.18 published 2026-12-06: main 6feb515, tag v0.1.18; SH3QuestVR-0.1.18.apk 9,858,390 bytes, SHA-256
+  9ec39e5d8aeaf414d63f717ac1450f428107ef2731d35a71966ac342eb2ca40a (versionCode 19, the release key 38811d96...);
+  SH3QuestVR-0.1.18-PC.zip 46,274,347 bytes, SHA-256 f04c2248de1d5c008922a954cf38e9d376fa748b77710ee2cdc86a06a6aab7e6;
+  GitHub's digests and a fresh download matching, v0.1.18 the latest release; both copied to C:/SH3Quest. The pistol
+  picture (vr1990) sent to the owner before packaging. Issue 4: no reply posted (ask the owner first).
+
 ## Next, in order
 
 (Session 58's steps 1-2 done in session 59, builds 407-413; step 3's docs drafted.)
 Session 62: 0.1.12 and 0.1.13 published (above); issues 1-3 left open (owner).
 Session 63: 0.1.14 published (above). Session 64: 0.1.15 published (above). Session 65: 0.1.16 published (above).
-Session 66: 0.1.17 published (above), the base for the other ports (docs/PORTING-BASE.md). Next:
-players' reports on 0.1.17 (the flashlight's radius, the hidden cursor) and 0.1.16 (the support hand's pistol grip; the elbows' stance), then on 0.1.15 (the
+Session 66: 0.1.17 published (above), the base for the other ports (docs/PORTING-BASE.md).
+Session 67: 0.1.18 published (above), issue 4 and the PC VR release. Next: the owner's word on replying to issue 4;
+players' reports on 0.1.18 (doors with the gun hand after a fight, the shoulder magazines, the heavy weapons at
+contact, the guide dot; PC VR on a real headset, AMD cards, its frame rate in play), then on 0.1.17 (the flashlight's radius, the hidden cursor) and 0.1.16 (the support hand's pistol grip; the elbows' stance), then on 0.1.15 (the
 other hand on the gun, never the air; the other elbow lower; Two-hand grip spot reading As saved after updating).
 
 1. Read the release set on build 416 whole (release416.sh: checks1683.sh A-D 1683-1719, checks1720.sh, checks1721.sh
